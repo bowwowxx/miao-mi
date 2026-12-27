@@ -61,6 +61,11 @@ build_im() {
         -o "$IM_APP/Contents/MacOS/MiaoMiIM" \
         $(find "$IM_SRC" -name "*.swift" | sort)
 
+    # 連結器的臨時簽章識別碼是執行檔名，與 bundle id 不符時 imklaunchagent 會拒絕註冊
+    # （輸入法選得到卻不能用）。必須對整個 app 重新簽章，之後不可再修改 app 內容。
+    codesign --force --sign - --identifier "$IM_BUNDLE_ID" "$IM_APP"
+    codesign --verify --strict "$IM_APP" || err "簽章驗證失敗"
+
     ok "MiaoMiIM.app (arm64, build $STAMP.$HASH, $(du -sh "$IM_APP" | cut -f1))"
 }
 
