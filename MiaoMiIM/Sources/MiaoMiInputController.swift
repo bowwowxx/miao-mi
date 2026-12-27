@@ -353,7 +353,7 @@ class MiaoMiInputController: IMKInputController {
         alert.alertStyle = .warning
         alert.window.level = .modalPanel
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        importCIN()
+        importTable()
     }
 
     static func reloadTable() {
@@ -361,23 +361,24 @@ class MiaoMiInputController: IMKInputController {
         DebugLog.log("MiaoMiIM: table reloaded via UI, maxCodeLength=\(cinTable.maxCodeLength)")
     }
 
-    static func importCIN(from url: URL, attachedTo window: NSWindow?) {
-        importSelectedCIN(from: url, attachedTo: window)
-    }
-
-    static func importCIN(attachedTo window: NSWindow? = nil) {
+    /// 首次引導與設定頁共用的匯入入口
+    static func importTable(attachedTo window: NSWindow? = nil) {
         DispatchQueue.main.async {
-            guard let src = chooseCINFileURL() else { return }
-            importSelectedCIN(from: src, attachedTo: window)
+            guard let src = chooseTableFileURL() else { return }
+            if src.pathExtension.lowercased() == "txt" {
+                importExtensionTable(from: src, attachedTo: window)
+            } else {
+                importSelectedCIN(from: src, attachedTo: window)
+            }
         }
     }
 
-    private static func chooseCINFileURL() -> URL? {
+    private static func chooseTableFileURL() -> URL? {
         var result: URL?
         let work = {
             let panel = NSOpenPanel()
             panel.prompt = "匯入"
-            panel.message = "選擇嘸蝦米字表 (.cin)"
+            panel.message = "選擇嘸蝦米字表（.cin）或擴充表（.txt）"
             // FIX: .cin is not a system-recognized UTType — using .plainText alone
             // causes .cin files to appear grayed-out. Use [.plainText, .data] to allow selection.
             panel.allowedContentTypes = [.plainText, .data]
@@ -404,31 +405,56 @@ class MiaoMiInputController: IMKInputController {
     }
 
     private static func importSelectedCIN(from src: URL, attachedTo window: NSWindow?) {
-        let dir = AppConstants.sharedDir
-        let dst = dir + "/liu.cin"
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        try? FileManager.default.removeItem(atPath: dst)
         do {
-            try FileManager.default.copyItem(at: src, to: URL(fileURLWithPath: dst))
-            try? FileManager.default.removeItem(atPath: dst + ".cache")
-            cinTable.reload()
-            hasPromptedImport = false
-            showFirstUseTip = true
-            DebugLog.log("MiaoMiIM: Imported CIN table from \(src.path)")
-            showImportAlert(
-                messageText: "字表匯入成功",
-                informativeText: "已匯入 \(cinTable.distinctCharCount) 字。",
-                style: .informational,
-                attachedTo: window
-            )
+            try TableImporter.importCIN(from: src)
         } catch {
-            showImportAlert(
-                messageText: "匯入失敗",
-                informativeText: error.localizedDescription,
-                style: .critical,
-                attachedTo: window
-            )
+            showImportFailure(error, attachedTo: window)
+            return
         }
+        cinTable.reload()
+        hasPromptedImport = false
+        showFirstUseTip = true
+        DebugLog.log("MiaoMiIM: Imported CIN table from \(src.path)")
+        showImportAlert(
+            messageText: "字表匯入成功",
+            informativeText: "已匯入 \(cinTable.distinctCharCount) 字。",
+            style: .informational,
+            attachedTo: window
+        )
+    }
+
+    private static func importExtensionTable(from src: URL, attachedTo window: NSWindow?) {
+        if TableImporter.extensionTableExists(for: src) {
+            activateForForegroundUI()
+            let alert = NSAlert()
+            alert.messageText = "已有同名的擴充表"
+            alert.informativeText = "要以「\(src.lastPathComponent)」覆蓋原本的擴充表嗎？"
+            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: "覆蓋")
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        do {
+            try TableImporter.importExtensionTable(from: src)
+        } catch {
+            showImportFailure(error, attachedTo: window)
+            return
+        }
+        cinTable.reload()
+        showImportAlert(
+            messageText: "擴充表匯入成功",
+            informativeText: "已匯入「\(src.lastPathComponent)」。",
+            style: .informational,
+            attachedTo: window
+        )
+    }
+
+    private static func showImportFailure(_ error: Error, attachedTo window: NSWindow?) {
+        showImportAlert(
+            messageText: "匯入失敗",
+            informativeText: error.localizedDescription + "\n原本的字表沒有變動。",
+            style: .critical,
+            attachedTo: window
+        )
     }
 
     private static func showImportAlert(messageText: String,
