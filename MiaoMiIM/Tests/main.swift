@@ -84,7 +84,6 @@ func testRealEngineInit() {
     check(engine.currentCandidates.isEmpty, "no candidates initially")
     check(!engine.isEnglishMode, "starts in Chinese mode")
     check(!engine.isZhuyinMode, "not in zhuyin mode")
-    check(!engine.isPinyinMode, "not in pinyin mode")
 }
 
 func testRealToggleEnglish() {
@@ -292,11 +291,6 @@ func testRankerModeFiltering() {
     let tResult = ranker.rank(raw: ["好", "號"], code: "a", mode: .t, cinTable: table, pinnedStore: store)
     check(tResult.contains("好"), "mode .t keeps 好")
     check(tResult.contains("號"), "mode .t keeps 號")
-
-    // mode .sp — only chars whose shortest code == "a"
-    let spResult = ranker.rank(raw: ["好", "號"], code: "a", mode: .sp, cinTable: table, pinnedStore: store)
-    // Both 好 and 號 have shortest code "a" (1 char), so both should remain
-    check(spResult.contains("好") || spResult.contains("號"), "mode .sp keeps chars with shortest code 'a'")
 }
 
 func testRankerPinnedOrderOnly() {
@@ -621,6 +615,8 @@ testKeyShortcutDisplay()
 testKeyShortcutAllowed()
 testKeyShortcutMatchesEvent()
 testSystemHotKeysNames()
+testRemovedCommandsAreUnknown()
+testKeptModeCommands()
 testDataRootOverride()
 testPinnedStoreReopen()
 

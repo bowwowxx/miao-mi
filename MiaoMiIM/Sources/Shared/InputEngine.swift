@@ -69,11 +69,6 @@ final class InputEngine {
     private var _zhuyinBuffer = ""
     private var _zyInitial = "", _zyMedial = "", _zyFinal = ""
 
-    // Pinyin reverse lookup
-    private var _isPinyinMode = false
-    private var _pinyinSimplified = true
-    private var _pinyinBuffer = ""
-
     // Pin mode: user picks candidates to fix their order
     private var _isPinMode = false
     private var _pinCode = ""
@@ -84,11 +79,10 @@ final class InputEngine {
     private var _isInCommaCommand = false
 
     // Input mode
-    enum InputMode: String { case t, s, sp, sl, ts, st, j }
+    enum InputMode: String { case t, s, ts, st }
     private var _inputMode: InputMode = .t
     static let modeLabels: [InputMode: String] = [
-        .t: "繁中", .s: "簡中", .sp: "速", .sl: "慢",
-        .ts: "繁→簡", .st: "簡→繁", .j: "日"
+        .t: "繁中", .s: "簡中", .ts: "繁→簡", .st: "簡→繁"
     ]
 
     // MARK: - Thread-safe public accessors
@@ -97,9 +91,8 @@ final class InputEngine {
     var currentCandidates: [String] { sync { _currentCandidates } }
     var isEnglishMode: Bool { sync { _isEnglishMode } }
     var isZhuyinMode: Bool { sync { _isZhuyinMode } }
-    var isPinyinMode: Bool { sync { _isPinyinMode } }
     var isSameSoundMode: Bool { sync { _isSameSoundMode } }
-    var isInSpecialMode: Bool { sync { _isZhuyinMode || _isPinyinMode || _isSameSoundMode } }
+    var isInSpecialMode: Bool { sync { _isZhuyinMode || _isSameSoundMode } }
     var inputMode: InputMode { sync { _inputMode } }
     var selKeys: [Character] { cinTable.selKeys }
     var currentModeLabel: String { sync { _isEnglishMode ? "A" : (Self.modeLabels[_inputMode] ?? "繁中") } }
@@ -277,11 +270,10 @@ final class InputEngine {
     } }
 
     func handleEscape() { sync {
-        let wasSpecial = _isZhuyinMode || _isPinyinMode || _isSameSoundMode
+        let wasSpecial = _isZhuyinMode || _isSameSoundMode
         if _isPinMode { _isPinMode = false; _pinCode = ""; _pinPicked = [] }
         if _isInCommaCommand { _isInCommaCommand = false; _commaCommandBuffer = "" }
         if _isZhuyinMode { _isZhuyinMode = false; _clearZhuyinSlots() }
-        if _isPinyinMode { _isPinyinMode = false; _pinyinBuffer = "" }
         _isSameSoundMode = false
         _currentCandidates = []; _notifyCandidates()
         _resetComposing()
@@ -388,82 +380,6 @@ final class InputEngine {
         delegate?.engineDidShowToast(_currentModeLabel)
     }
 
-    // MARK: - Pinyin lookup
-
-    func exitPinyinMode() { sync {
-        _isPinyinMode = false; _pinyinBuffer = ""
-        _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidClearComposing()
-    } }
-
-    func handlePinyinLetter(_ ch: String) { sync {
-        guard _isPinyinMode else { return }
-        _pinyinBuffer += ch
-        _composing = _pinyinBuffer
-        _notifyComposing()
-    } }
-
-    func handlePinyinTone(_ tone: Int) { sync {
-        guard _isPinyinMode, !_pinyinBuffer.isEmpty else { return }
-        let pinyin = _pinyinBuffer + "\(tone)"
-        let chars = zhuyinLookup.charsForPinyin(pinyin)
-        guard !chars.isEmpty else { return }
-        let display: [String]
-        if _pinyinSimplified {
-            let t2s = cinTable.t2s
-            var seen = Set<String>()
-            display = chars.compactMap { c in
-                let s = t2s[c] ?? c; return seen.insert(s).inserted ? s : nil
-            }
-        } else { display = chars }
-        _currentCandidates = display.map { c in
-            let codes = cinTable.reverseLookup(c)
-            return codes.isEmpty ? c : "\(c) \(codes.joined(separator: "/"))"
-        }
-        _composing = pinyin; _notifyComposing(); _notifyCandidates()
-    } }
-
-    func handlePinyinSpace() { sync {
-        guard _isPinyinMode else { return }
-        if !_pinyinBuffer.isEmpty { _handlePinyinToneImpl(1) }
-    } }
-
-    func handlePinyinBackspace() { sync {
-        guard _isPinyinMode else { return }
-        if !_currentCandidates.isEmpty {
-            _currentCandidates = []; _notifyCandidates()
-            _composing = _pinyinBuffer; _notifyComposing()
-        } else if !_pinyinBuffer.isEmpty {
-            _pinyinBuffer = String(_pinyinBuffer.dropLast())
-            _composing = _pinyinBuffer; _notifyComposing()
-            if _pinyinBuffer.isEmpty { delegate?.engineDidClearComposing() }
-        }
-    } }
-
-    func handlePinyinEscape() { sync {
-        guard _isPinyinMode else { return }
-        if !_pinyinBuffer.isEmpty || !_currentCandidates.isEmpty {
-            _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-            delegate?.engineDidClearComposing()
-        } else {
-            _isPinyinMode = false; _pinyinBuffer = ""
-            _currentCandidates = []; _notifyCandidates()
-            delegate?.engineDidClearComposing()
-            delegate?.engineDidShowToast(_currentModeLabel)
-        }
-    } }
-
-    func selectPinyinCandidate(at index: Int) { sync {
-        guard _isPinyinMode, index < _currentCandidates.count else { return }
-        let entry = _currentCandidates[index]
-        let char = String(entry.prefix(1))
-        delegate?.engineDidCommit(char)
-        let codes = cinTable.reverseLookup(char)
-        if !codes.isEmpty { delegate?.engineDidShowToast("\(char) → \(codes.joined(separator: " / "))") }
-        _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-        delegate?.engineDidClearComposing()
-    } }
-
     // MARK: - Zhuyin
 
     private static let zyInitials: Set<String> = [
@@ -537,13 +453,12 @@ final class InputEngine {
         _resetComposing()
 
         let modeMap: [String: InputMode] = [
-            "t": .t, "s": .s, "sp": .sp, "sl": .sl, "ts": .ts, "st": .st, "j": .j
+            "t": .t, "s": .s, "ts": .ts, "st": .st
         ]
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
         if cmd == "pin" {
             _isZhuyinMode = false; _clearZhuyinSlots()
             _isSameSoundMode = false; _sameSoundBase = ""
-            _isPinyinMode = false; _pinyinBuffer = ""
             _isPinMode = true; _pinCode = ""; _pinPicked = []
             _composing = "PIN:"; _currentCandidates = []
             _notifyComposing(); _notifyCandidates()
@@ -580,7 +495,6 @@ final class InputEngine {
             _isZhuyinMode.toggle()
             if _isZhuyinMode {
                 _isSameSoundMode = false; _sameSoundBase = ""
-                _isPinyinMode = false; _pinyinBuffer = ""
             }
             delegate?.engineDidShowToast(_isZhuyinMode ? "注" : _currentModeLabel)
             if !_isZhuyinMode { _clearZhuyinSlots(); _currentCandidates = []; _notifyCandidates() }
@@ -596,11 +510,9 @@ final class InputEngine {
             • 數字鍵 1-9 選字（多候選時）
 
             ▎特殊指令（輸入 ,, 開頭）
-            • ,,T 繁體  ,,S 簡體  ,,J 日文
-            • ,,SP 速成  ,,SL 慢打
+            • ,,T 繁體  ,,S 簡體
             • ,,TS 繁→簡  ,,ST 簡→繁
             • ,,ZH 注音查碼  ,,TO 同音字
-            • ,,PYS 拼音(簡)  ,,PYT 拼音(繁)
             • ,,RL 重載字表
             • ,,PIN 固定同碼字排序  ,,UNPINx 解除
             • ,,C 顯示目前模式
@@ -617,27 +529,10 @@ final class InputEngine {
             delegate?.engineDidCommit(help)
             return
         }
-        if cmd == "pys" || cmd == "pyt" {
-            let entering = !_isPinyinMode || (cmd == "pys") != _pinyinSimplified
-            if entering {
-                _isPinyinMode = true; _pinyinSimplified = (cmd == "pys")
-                _isZhuyinMode = false; _clearZhuyinSlots()
-                _isSameSoundMode = false; _sameSoundBase = ""
-                _pinyinBuffer = ""; _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidShowToast(cmd == "pys" ? "拼簡" : "拼繁")
-            } else {
-                _isPinyinMode = false; _pinyinBuffer = ""
-                _currentCandidates = []; _notifyCandidates()
-                delegate?.engineDidClearComposing()
-                delegate?.engineDidShowToast(_currentModeLabel)
-            }
-            return
-        }
         if cmd == "to" {
             _isSameSoundMode.toggle()
             if _isSameSoundMode {
                 _isZhuyinMode = false; _clearZhuyinSlots()
-                _isPinyinMode = false; _pinyinBuffer = ""
                 _sameSoundBase = ""; _composing = ""
                 delegate?.engineDidClearComposing()
                 delegate?.engineDidShowToast("同音字模式：打碼送字後列同音字")
@@ -659,7 +554,6 @@ final class InputEngine {
         // 清除所有查詢模式旗標
         _isZhuyinMode = false; _clearZhuyinSlots()
         _isSameSoundMode = false; _sameSoundBase = ""
-        _isPinyinMode = false; _pinyinBuffer = ""
         _isPinMode = false; _pinCode = ""; _pinPicked = []
         _currentCandidates = []; _notifyCandidates()
         _inputMode = mode
@@ -670,7 +564,7 @@ final class InputEngine {
     @discardableResult
     func switchToMode(_ name: String) -> String { sync {
         let modeMap: [String: InputMode] = [
-            "t": .t, "s": .s, "sp": .sp, "sl": .sl, "ts": .ts, "st": .st, "j": .j
+            "t": .t, "s": .s, "ts": .ts, "st": .st
         ]
         if name == "zh" {
             if !_isZhuyinMode { _isZhuyinMode = true; _clearZhuyinSlots() }
@@ -757,26 +651,6 @@ final class InputEngine {
         }
     }
 
-    private func _handlePinyinToneImpl(_ tone: Int) {
-        guard _isPinyinMode, !_pinyinBuffer.isEmpty else { return }
-        let pinyin = _pinyinBuffer + "\(tone)"
-        let chars = zhuyinLookup.charsForPinyin(pinyin)
-        guard !chars.isEmpty else { return }
-        let display: [String]
-        if _pinyinSimplified {
-            let t2s = cinTable.t2s
-            var seen = Set<String>()
-            display = chars.compactMap { c in
-                let s = t2s[c] ?? c; return seen.insert(s).inserted ? s : nil
-            }
-        } else { display = chars }
-        _currentCandidates = display.map { c in
-            let codes = cinTable.reverseLookup(c)
-            return codes.isEmpty ? c : "\(c) \(codes.joined(separator: "/"))"
-        }
-        _composing = pinyin; _notifyComposing(); _notifyCandidates()
-    }
-
     // MARK: - Internal
 
     private func _canExtendCode(_ code: String) -> Bool {
@@ -792,10 +666,6 @@ final class InputEngine {
 
     private func _refreshCandidates() {
         let code = _composing
-        if _inputMode == .j {
-            _currentCandidates = cinTable.lookup(code + ",") + cinTable.lookup(code + ".")
-            return
-        }
         let raw = _isWildcard ? cinTable.wildcardLookup(code) : cinTable.lookup(code)
         _currentCandidates = ranker.rank(raw: raw, code: code,
                                          mode: _inputMode, cinTable: cinTable, pinnedStore: pinnedStore)
@@ -869,13 +739,6 @@ final class InputEngine {
         delegate?.engineDidClearComposing()
         _notifyCandidates()
     }
-
-    /// Returns the shortest code hint for a candidate, or nil if it equals the current composing.
-    func shortestCodeHint(for char: String) -> String? { sync {
-        guard let codes = cinTable.shortestCodesTable[char] else { return nil }
-        guard let best = codes.min(by: { $0.count < $1.count }) ?? codes.first else { return nil }
-        return best.count < _composing.count ? best : nil
-    } }
 
     private func _notifyComposing() { delegate?.engineDidUpdateComposing(_composing) }
     private func _notifyCandidates() { delegate?.engineDidUpdateCandidates(_currentCandidates) }

@@ -294,9 +294,8 @@ class MiaoMiInputController: IMKInputController {
             return
         }
         if let client = sender as? (NSObjectProtocol & IMKTextInput) {
-            if engine.isZhuyinMode || engine.isPinyinMode {
-                if engine.isZhuyinMode { engine.exitZhuyinMode() }
-                if engine.isPinyinMode { engine.exitPinyinMode() }
+            if engine.isZhuyinMode {
+                engine.exitZhuyinMode()
                 client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             } else if !engine.composing.isEmpty {
@@ -566,11 +565,6 @@ extension MiaoMiInputController {
             return handleNewEngineZhuyin(keyCode, client: client)
         }
 
-        // Pinyin mode
-        if engine.isPinyinMode {
-            return handleNewEnginePinyin(keyCode, client: client)
-        }
-
         // Special keys
         switch keyCode {
         case 49: // Space
@@ -583,7 +577,7 @@ extension MiaoMiInputController {
             return true
         case 53: // Escape
             if engine.composing.isEmpty {
-                // Exit special modes (same-sound, zhuyin, pinyin) even when composing is empty
+                // Exit special modes (same-sound, zhuyin) even when composing is empty
                 if engine.isInSpecialMode {
                     engine.handleEscape()
                     return true
@@ -780,54 +774,6 @@ extension MiaoMiInputController {
         // Zhuyin symbol
         if let zy = keyCodeToZhuyin[keyCode] {
             engine.handleZhuyinSymbol(zy)
-            return true
-        }
-
-        return true
-    }
-
-    private func handleNewEnginePinyin(_ keyCode: UInt16, client: NSObjectProtocol & IMKTextInput) -> Bool {
-        if keyCode == 53 { engine.handlePinyinEscape(); return true }
-        if keyCode == 51 { engine.handlePinyinBackspace(); return true }
-
-        // Candidates showing: selection/navigation
-        if !engine.currentCandidates.isEmpty {
-            if let digit = keyCodeToDigit[keyCode], let selected = panel.selectByKey(digit) {
-                let idx = engine.currentCandidates.firstIndex(of: selected) ?? 0
-                engine.selectPinyinCandidate(at: idx)
-                return true
-            }
-            if keyCode == 49 { panel.pageDown(); return true }
-            if panel.isFixedMode || MiaoMiPrefs.cursorHorizontal {
-                if keyCode == 123 { panel.movePrev(); return true }
-                if keyCode == 124 { panel.moveNext(); return true }
-                if keyCode == 126 { panel.pageUp(); return true }
-                if keyCode == 125 { panel.pageDown(); return true }
-            } else {
-                if keyCode == 126 { panel.moveUp(); return true }
-                if keyCode == 125 { panel.moveDown(); return true }
-                if keyCode == 123 { panel.pageUp(); return true }
-                if keyCode == 124 { panel.pageDown(); return true }
-            }
-            if keyCode == 48 { panel.pageDown(); return true }
-            if keyCode == 36, let sel = panel.selectedCandidate() {
-                let idx = engine.currentCandidates.firstIndex(of: sel) ?? 0
-                engine.selectPinyinCandidate(at: idx)
-                return true
-            }
-            return true
-        }
-
-        // Digit 1-5 = tone
-        if let digit = keyCodeToDigit[keyCode], let d = digit.wholeNumberValue, (1...5).contains(d) {
-            engine.handlePinyinTone(d)
-            return true
-        }
-        if keyCode == 49 { engine.handlePinyinSpace(); return true }
-
-        // Letter keys
-        if let ch = keyCodeToChar[keyCode], ch.isLetter {
-            engine.handlePinyinLetter(String(ch))
             return true
         }
 

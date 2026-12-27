@@ -6,7 +6,6 @@ final class ZhuyinLookup {
 
     private var charToZhuyins: [String: [String]] = [:]
     private var zhuyinToChars: [String: [String]] = [:]
-    private var pinyinToChars: [String: [String]] = [:]
     private var charFreq: [String: Int] = [:]
     private var loaded = false
     init() {}
@@ -44,13 +43,6 @@ final class ZhuyinLookup {
             } catch { DebugLog.log("ZhuyinLookup read char_freq: \(error.localizedDescription)") }
         }
         DebugLog.log("MiaoMiIM: zhuyin loaded — \(z2c.count) readings, \(c2z.count) chars, \(charFreq.count) freq")
-        if let pp = dataPath("pinyin_data", "json") {
-            do {
-                let pd = try Data(contentsOf: URL(fileURLWithPath: pp))
-                if let pj = try? JSONSerialization.jsonObject(with: pd) as? [String: Any],
-                   let p2c = pj["pinyin_to_chars"] as? [String: [String]] { pinyinToChars = p2c }
-            } catch { DebugLog.log("ZhuyinLookup read pinyin_data: \(error.localizedDescription)") }
-        }
     }
 
     // MARK: - Sort
@@ -96,12 +88,4 @@ final class ZhuyinLookup {
 
     /// Backward-compat overload — prevChar no longer used
     func charsForZhuyin(_ zhuyin: String, prevChar: String?) -> [String] { charsForZhuyin(zhuyin) }
-
-    func charsForPinyin(_ pinyin: String) -> [String] {
-        ensureLoaded()
-        if let chars = pinyinToChars[pinyin], !chars.isEmpty { return chars }
-        let converted = pinyin.replacingOccurrences(of: "v", with: "ü")
-        if converted != pinyin, let chars = pinyinToChars[converted], !chars.isEmpty { return chars }
-        return []
-    }
 }

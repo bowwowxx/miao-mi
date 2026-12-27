@@ -24,12 +24,6 @@ final class CandidateRanker {
         }
 
         switch mode {
-        case .sp:
-            let tbl = cinTable.shortestCodesTable
-            candidates = candidates.filter { tbl[$0]?.contains(code) == true }
-        case .sl:
-            let tbl = cinTable.longestCodesTable
-            candidates = candidates.filter { tbl[$0]?.contains(code) == true }
         case .ts:
             var seen = Set<String>()
             candidates = candidates.compactMap { ch in
@@ -47,7 +41,7 @@ final class CandidateRanker {
             candidates = candidates.filter { ch in
                 guard let s = t2s[ch] else { return true }; return s == ch
             }
-        case .t, .j: break
+        case .t: break
         }
 
         return candidates

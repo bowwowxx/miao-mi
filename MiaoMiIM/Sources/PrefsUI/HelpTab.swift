@@ -41,12 +41,9 @@ struct HelpTab: View {
                     "再打 ,,TO + Space 退出同音字模式",
                 ])
 
-                guide("注音反查與拼音查碼", icon: "textformat.abc", steps: [
+                guide("注音反查", icon: "textformat.abc", steps: [
                     "打 ,,ZH + Space → 切換注音反查（打注音看嘸蝦米碼）",
                     "再打 ,,ZH + Space 切回嘸蝦米",
-                    "打 ,,PYS + Space → 拼音查碼（簡體）",
-                    "打 ,,PYT + Space → 拼音查碼（繁體）",
-                    "拼音模式：輸入拼音字母，按 1–5 選聲調（Space = 一聲）",
                 ])
 
                 guide("中英文切換", icon: "globe", steps: [
@@ -95,14 +92,9 @@ struct HelpTab: View {
                 section("命令模式（,, 開頭）", icon: "command", items: [
                     (",,T", "繁體中文（預設）"),
                     (",,S", "簡體中文"),
-                    (",,J", "日文假名"),
-                    (",,SP", "速打（僅最短碼）"),
-                    (",,SL", "慢打（僅最長碼）"),
                     (",,TS", "繁→簡轉換"),
                     (",,ST", "簡→繁轉換"),
                     (",,ZH", "注音查碼"),
-                    (",,PYT", "拼音查碼（繁體）"),
-                    (",,PYS", "拼音查碼（簡體）"),
                     (",,TO", "同音字查詢模式"),
                     (",,RL", "重載字表＋擴充表"),
                     (",,PIN", "固定同碼字排序"),

@@ -38,10 +38,6 @@ final class CINTable {
 
     private var _reverseTable: [String: [String]]?
     private var _reverseGen = -1
-    private var _shortestCodes: [String: Set<String>]?
-    private var _shortestGen = -1
-    private var _longestCodes: [String: Set<String>]?
-    private var _longestGen = -1
 
     private var current: Snapshot {
         lock.lock(); defer { lock.unlock() }
@@ -53,8 +49,6 @@ final class CINTable {
         snap = s
         generation &+= 1
         _reverseTable = nil; _reverseGen = -1
-        _shortestCodes = nil; _shortestGen = -1
-        _longestCodes = nil; _longestGen = -1
         lock.unlock()
     }
 
@@ -73,7 +67,7 @@ final class CINTable {
 
     // MARK: - Reverse lookup caches
     //
-    // 只有注音／同音模式、簡碼（.sp）／長碼（.sl）模式、以及「顯示字碼提示」會用到。
+    // 只有注音／同音模式與「顯示字碼提示」會用到。
     // 一般打字路徑完全不碰，所以刻意維持 lazy — 不在啟動或切換輸入法時預先建表
     // （那份表是 peak footprint 的主因，多數使用者從來用不到）。
 
@@ -90,43 +84,9 @@ final class CINTable {
         return r
     }
 
-    var shortestCodesTable: [String: Set<String>] {
-        lock.lock()
-        if let cached = _shortestCodes, _shortestGen == generation { lock.unlock(); return cached }
-        let gen = generation
-        lock.unlock()
-        var r: [String: Set<String>] = [:]
-        for (char, codes) in reverseTable {
-            let m = codes.min(by: { $0.count < $1.count })?.count ?? 0
-            r[char] = Set(codes.filter { $0.count == m })
-        }
-        lock.lock()
-        if generation == gen { _shortestCodes = r; _shortestGen = gen }
-        lock.unlock()
-        return r
-    }
-
-    var longestCodesTable: [String: Set<String>] {
-        lock.lock()
-        if let cached = _longestCodes, _longestGen == generation { lock.unlock(); return cached }
-        let gen = generation
-        lock.unlock()
-        var r: [String: Set<String>] = [:]
-        for (char, codes) in reverseTable {
-            let m = codes.max(by: { $0.count < $1.count })?.count ?? 0
-            r[char] = Set(codes.filter { $0.count == m })
-        }
-        lock.lock()
-        if generation == gen { _longestCodes = r; _longestGen = gen }
-        lock.unlock()
-        return r
-    }
-
     func releaseOptionalCaches() {
         lock.lock()
         _reverseTable = nil; _reverseGen = -1
-        _shortestCodes = nil; _shortestGen = -1
-        _longestCodes = nil; _longestGen = -1
         lock.unlock()
     }
 
