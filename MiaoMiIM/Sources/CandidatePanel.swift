@@ -77,7 +77,9 @@ final class CandidatePanel: NSPanel {
     var modeTag: String = ""  // 當前模式標籤（非 "繁中" 時顯示）
 
     private var isFixed: Bool { MiaoMiPrefs.panelPosition == "fixed" }
-    private var effectiveScreen: NSScreen? { targetScreen ?? NSScreen.main ?? NSScreen.screens.first }
+    /// 底部放不下而翻到游標上方
+    private(set) var isAboveCursor = false
+    var effectiveScreen: NSScreen? { targetScreen ?? NSScreen.main ?? NSScreen.screens.first }
 
     // MARK: - Init
 
@@ -236,6 +238,7 @@ final class CandidatePanel: NSPanel {
             } else {
                 self.showCursor(at: origin)
             }
+            self.updateMascot()
         }
     }
 
@@ -243,6 +246,7 @@ final class CandidatePanel: NSPanel {
     func showGuide(_ message: String) {
         onMain {
             self.showGeneration += 1
+            CandidateMascot.shared.dismiss()
             self.candidates = []
             self.switchToFixedLayout()
             self.fixedLabel.stringValue = message
@@ -258,6 +262,7 @@ final class CandidatePanel: NSPanel {
     func hide() {
         onMain {
             let gen = self.showGeneration
+            CandidateMascot.shared.panelClosed(fixed: self.isFixedMode)
             if (self.isFixed || self.fallbackFixed) && self.isVisible {
                 if self.useReducedMotion {
                     self.alphaValue = 0
@@ -343,6 +348,11 @@ final class CandidatePanel: NSPanel {
 
     private func rebuildCurrentMode() {
         if isFixed || fallbackFixed { rebuildFixedLabel() } else { rebuildLabels() }
+        updateMascot()
+    }
+
+    private func updateMascot() {
+        if MiaoMiPrefs.showMascot { CandidateMascot.shared.follow(self) }
     }
 
     // MARK: - Cursor mode (vertical or horizontal layout)
@@ -441,7 +451,8 @@ final class CandidatePanel: NSPanel {
         var pt = origin
         pt.y -= (self.frame.height + 4)
         // 底部溢出：翻到游標上方
-        if pt.y < screen.visibleFrame.minY { pt.y = origin.y + 20 }
+        isAboveCursor = pt.y < screen.visibleFrame.minY
+        if isAboveCursor { pt.y = origin.y + 20 }
         // 右邊界
         if pt.x + frame.width > screen.visibleFrame.maxX {
             pt.x = screen.visibleFrame.maxX - frame.width
@@ -570,6 +581,7 @@ final class CandidatePanel: NSPanel {
         x = max(screen.frame.minX, min(x, screen.frame.maxX - frame.width))
         y = max(screen.frame.minY, min(y, screen.frame.maxY - frame.height))
         setFrameOrigin(NSPoint(x: x, y: y))
+        CandidateMascot.shared.reposition(beside: self)
     }
 
     private func dockBottomHeight(screen: NSScreen) -> CGFloat {
@@ -635,6 +647,7 @@ final class CandidatePanel: NSPanel {
         let clampedX = max(screen.frame.minX, min(newX, screen.frame.maxX - frame.width))
         let clampedY = max(screen.frame.minY, min(newY, screen.frame.maxY - frame.height))
         setFrameOrigin(NSPoint(x: clampedX, y: clampedY))
+        CandidateMascot.shared.reposition(beside: self)
     }
 
     override func mouseUp(with event: NSEvent) {

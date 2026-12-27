@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # UI-only files to exclude
-EXCLUDE="CandidatePanel|ModeToast|AppDelegate|MiaoMiInputController|DebugLog"
+EXCLUDE="ModeToast|AppDelegate|MiaoMiInputController|DebugLog"
 
 SOURCES=$(find Sources Sources/Shared -maxdepth 1 -name '*.swift' | grep -Ev "$EXCLUDE" | sort -u)
 TEST_SOURCES=$(find Tests -name '*.swift' | sort)

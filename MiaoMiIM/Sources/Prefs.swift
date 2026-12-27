@@ -89,6 +89,12 @@ struct MiaoMiPrefs {
         }
     }
 
+    /// 選字窗旁的貓娘（預設開）
+    static var showMascot: Bool {
+        get { defaults.object(forKey: "showMascot") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "showMascot") }
+    }
+
     // MARK: - Mode toast
 
     /// Toast font size

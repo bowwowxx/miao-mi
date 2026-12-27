@@ -105,6 +105,7 @@ class MiaoMiInputController: IMKInputController {
             if !engine.composing.isEmpty { engine.handleEscape() }
             _ = engine.consumePendingSpace()
             panel.hide()
+            CandidateMascot.shared.dismiss()
             return false
         }
         // IMK 有時在彈窗／密碼欄／Spotlight 關閉後直接送 handle() 卻不再呼叫 activateServer()；
@@ -316,6 +317,7 @@ class MiaoMiInputController: IMKInputController {
             }
         }
         panel.hide()
+        CandidateMascot.shared.dismiss()
         Self.activeSession = nil
         GlobalHotKey.shared.register(nil)
         Self.lastDeactivateTime = Date()

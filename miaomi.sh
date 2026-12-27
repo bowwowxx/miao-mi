@@ -49,6 +49,7 @@ build_im() {
              miaomi_capture.sh commands-example.json; do
         [ -f "$IM_RES/$f" ] && cp "$IM_RES/$f" "$IM_APP/Contents/Resources/"
     done
+    cp -R "$IM_RES/mascot" "$IM_APP/Contents/Resources/"
     [ -d "$IM_RES/tables" ] && cp -R "$IM_RES/tables" "$IM_APP/Contents/Resources/"
     for d in "$IM_RES"/*.lproj; do
         [ -d "$d" ] && cp -R "$d" "$IM_APP/Contents/Resources/"
