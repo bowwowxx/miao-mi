@@ -907,10 +907,10 @@ extension MiaoMiInputController: InputEngineDelegate {
         }
     }
 
-    func engineDidRequestRewrite() {
+    func engineDidRequestHelper(_ signal: HelperLink.Signal) {
         // 只送訊號，不碰文字；會等回應，不能佔用按鍵路徑
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard !HelperLink.send(path: HelperLink.socketPath) else { return }
+            guard !HelperLink.send(signal) else { return }
             DispatchQueue.main.async { self?.showModeToast("喵米小幫手沒有開啟") }
         }
     }

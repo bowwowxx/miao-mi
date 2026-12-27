@@ -3,11 +3,11 @@ import Foundation
 /// 小幫手端：收到輸入法的訊號就在主執行緒呼叫 onSignal
 final class HelperServer {
     private let path: String
-    private let onSignal: () -> Void
+    private let onSignal: (HelperLink.Signal) -> Void
     private var fd: Int32 = -1
     private var source: DispatchSourceRead?
 
-    init(path: String, onSignal: @escaping () -> Void) {
+    init(path: String, onSignal: @escaping (HelperLink.Signal) -> Void) {
         self.path = path
         self.onSignal = onSignal
     }
@@ -49,9 +49,9 @@ final class HelperServer {
         guard getpeereid(client, &uid, &gid) == 0, uid == getuid() else { return }
         var buffer = [UInt8](repeating: 0, count: 64)
         let n = recv(client, &buffer, buffer.count, 0)
-        guard n > 0, String(decoding: buffer[0..<n], as: UTF8.self) == HelperLink.rewrite else { return }
+        guard n > 0, let signal = HelperLink.Signal(rawValue: String(decoding: buffer[0..<n], as: UTF8.self)) else { return }
         _ = "ok".withCString { send(client, $0, 2, 0) }
-        DispatchQueue.main.async(execute: onSignal)
+        DispatchQueue.main.async { [onSignal] in onSignal(signal) }
     }
 
     func stop() {

@@ -1,12 +1,15 @@
 import Foundation
 
-/// 輸入法 → 喵米小幫手的本機 Unix socket。只送「開始改寫」，不含任何文字（鐵律 R3、R4）。
+/// 輸入法 → 喵米小幫手的本機 Unix socket。只送「要做什麼」，不含任何文字（鐵律 R3、R4）。
 enum HelperLink {
-    static let rewrite = "rewrite"
+    enum Signal: String { case rewrite, commit }
+
     static var socketPath: String { AppConstants.sharedDir + "/helper/ai.sock" }
 
     /// 會等回應（最多 1 秒），不可在按鍵路徑上直接呼叫。小幫手沒開或不認得訊號時回傳 false。
-    static func send(path: String, message: String = rewrite) -> Bool {
+    static func send(_ signal: Signal, path: String = socketPath) -> Bool { send(raw: signal.rawValue, path: path) }
+
+    static func send(raw message: String, path: String) -> Bool {
         guard let fd = connect(path: path) else { return false }
         defer { close(fd) }
         let sent = message.withCString { Darwin.send(fd, $0, strlen($0), 0) }

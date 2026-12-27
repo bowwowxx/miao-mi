@@ -17,7 +17,7 @@ private func wait(_ start: (@escaping (Result<String, AIError>) -> Void) -> AIJo
 }
 
 private func run(_ config: AIConfig, _ text: String = "原文") -> Result<String, AIError>? {
-    wait { AIRewriter.rewrite(text, config: config, session: stubSession, completion: $0) }
+    wait { AIRewriter.run(.rewrite, text, config: config, session: stubSession, completion: $0) }
 }
 
 private func claude(_ body: String, timeout: Double = 5) -> AIConfig {
@@ -71,7 +71,7 @@ func testAIProcess() {
 func testAIProcessCancel() {
     let mark = makeTestDir() + "/done"
     var called = false
-    let job = AIRewriter.rewrite("x", config: claude("sleep 0.5; touch '\(mark)'"), session: stubSession) { _ in called = true }
+    let job = AIRewriter.run(.rewrite, "x", config: claude("sleep 0.5; touch '\(mark)'"), session: stubSession) { _ in called = true }
     RunLoop.main.run(until: Date() + 0.1)
     job?.cancel()
     RunLoop.main.run(until: Date() + 0.8)

@@ -11,12 +11,20 @@ func testRewriteCommand() {
     for confirm in ["space", "enter"] {
         let (engine, mock) = makeAIEngine()
         for ch in ",,ai" { engine.handleLetter(String(ch)) }
-        checkEqual(mock.rewriteRequests, 0, "還沒確認")
+        check(mock.helperRequests.isEmpty, "還沒確認")
         if confirm == "space" { engine.handleSpace() } else { engine.handleEnter() }
-        checkEqual(mock.rewriteRequests, 1, "\(confirm) 送出 ,,AI")
+        checkEqual(mock.helperRequests, [.rewrite], "\(confirm) 送出 ,,AI")
         check(mock.commits.isEmpty && mock.toasts.isEmpty, "不送出任何文字，也不是未知命令")
         checkEqual(engine.composing, "", "結束組字")
     }
+}
+
+func testCommitCommand() {
+    let (engine, mock) = makeAIEngine()
+    for ch in ",,cm" { engine.handleLetter(String(ch)) }
+    engine.handleSpace()
+    checkEqual(mock.helperRequests, [.commit], ",,CM")
+    check(mock.commits.isEmpty && mock.toasts.isEmpty, "不送出任何文字")
 }
 
 /// 組字會取代選取的文字，所以 ,,AI 打完之前不能寫進文件

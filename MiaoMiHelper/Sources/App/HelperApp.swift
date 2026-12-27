@@ -7,11 +7,17 @@ private final class PreviewPanel: NSPanel {
 
 @main
 final class HelperApp: NSObject, NSApplicationDelegate {
-    private let flow = RewriteFlow(text: SystemTextAccess(), configPath: AppConstants.sharedDir + "/ai.json") {
-        AIRewriter.rewrite($0, config: $1, completion: $2)
+    private static let access = SystemTextAccess()
+    private let configPath = AppConstants.sharedDir + "/ai.json"
+    private lazy var flow = RewriteFlow(text: Self.access, configPath: configPath) {
+        AIRewriter.run(.rewrite, $0, config: $1, completion: $2)
+    }
+    private lazy var commitFlow = CommitFlow(text: Self.access, configPath: configPath) {
+        AIRewriter.run(.commit, $0, config: $1, completion: $2)
     }
     private var server: HelperServer?
-    private var preview: PreviewPanel?
+    private lazy var preview = Self.makePanel(PreviewView(flow: flow))
+    private lazy var commitPanel = Self.makePanel(CommitView(flow: commitFlow))
     private var settings: NSWindow?
     private var notice: NSPanel?
 
@@ -23,11 +29,22 @@ final class HelperApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.makeMenu()
-        flow.onOpen = { [weak self] in self?.openPreview() }
-        flow.onClose = { [weak self] in self?.preview?.orderOut(nil) }
+        flow.onOpen = { [weak self] in self?.open(\.preview) }
+        flow.onClose = { [weak self] in self?.preview.orderOut(nil) }
         flow.onNotice = { [weak self] in self?.show($0) }
         flow.onNeedsPermission = { [weak self] in self?.openSettings() }
-        let server = HelperServer(path: HelperLink.socketPath) { [weak self] in self?.flow.begin() }
+        commitFlow.onOpen = { [weak self] in self?.open(\.commitPanel) }
+        commitFlow.onClose = { [weak self] in self?.commitPanel.orderOut(nil) }
+        commitFlow.onNotice = { [weak self] in self?.show($0) }
+        commitFlow.onNeedsPermission = { [weak self] in self?.openSettings() }
+        let server = HelperServer(path: HelperLink.socketPath) { [weak self] signal in
+            // 一次只開一個視窗
+            guard let self, flow.state == .idle, commitFlow.state == .idle else { return }
+            switch signal {
+            case .rewrite: flow.begin()
+            case .commit:  commitFlow.begin()
+            }
+        }
         guard server.start() else { NSApp.terminate(nil); return }
         self.server = server
         if !AXIsProcessTrusted() { openSettings() }
@@ -41,33 +58,34 @@ final class HelperApp: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         flow.cancel()
+        commitFlow.cancel()
         server?.stop()
     }
 
-    private func openPreview() {
-        let panel = preview ?? {
-            let p = PreviewPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
-                                 backing: .buffered, defer: false)
-            p.titleVisibility = .hidden
-            p.titlebarAppearsTransparent = true
-            p.isMovableByWindowBackground = true
-            p.isReleasedWhenClosed = false
-            p.hidesOnDeactivate = false
-            p.level = .floating
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            let host = NSHostingController(rootView: PreviewView(flow: flow))
-            host.sizingOptions = .preferredContentSize
-            p.contentViewController = host
-            preview = p
-            return p
-        }()
-        panel.center()
-        panel.makeKeyAndOrderFront(nil)
+    private static func makePanel(_ view: some View) -> PreviewPanel {
+        let p = PreviewPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+                             backing: .buffered, defer: false)
+        p.titleVisibility = .hidden
+        p.titlebarAppearsTransparent = true
+        p.isMovableByWindowBackground = true
+        p.isReleasedWhenClosed = false
+        p.hidesOnDeactivate = false
+        p.level = .floating
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let host = NSHostingController(rootView: view)
+        host.sizingOptions = .preferredContentSize
+        p.contentViewController = host
+        return p
+    }
+
+    private func open(_ panel: KeyPath<HelperApp, PreviewPanel>) {
+        self[keyPath: panel].center()
+        self[keyPath: panel].makeKeyAndOrderFront(nil)
     }
 
     private func openSettings() {
         let window = settings ?? {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(configPath: flow.configPath)))
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(configPath: configPath)))
             w.title = "喵米小幫手"
             w.styleMask = [.titled, .closable]
             w.isReleasedWhenClosed = false

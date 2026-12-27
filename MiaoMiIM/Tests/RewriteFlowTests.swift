@@ -1,9 +1,10 @@
 import Foundation
 
-private final class FakeText: TextAccess {
+final class FakeText: TextAccess {
     var current: Result<TextSelection, TextAccessError> = .success(.init(pid: 1, text: "原文"))
     var pasted: [String] = [], clipboard: [String] = []
     func read(_ done: @escaping (Result<TextSelection, TextAccessError>) -> Void) { done(current) }
+    func target(_ done: @escaping (Result<pid_t, TextAccessError>) -> Void) { done(current.map(\.pid)) }
     func paste(_ text: String) { pasted.append(text) }
     func copyToClipboard(_ text: String) { clipboard.append(text) }
 }

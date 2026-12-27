@@ -12,8 +12,8 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidShowCodeHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidPasteText(_ text: String)
-    /// ,,AI：改寫目前選取的文字
-    func engineDidRequestRewrite()
+    /// ,,AI／,,CM：交給喵米小幫手
+    func engineDidRequestHelper(_ signal: HelperLink.Signal)
 }
 
 final class InputEngine {
@@ -473,7 +473,8 @@ final class InputEngine {
         let modeMap: [String: InputMode] = [
             "t": .t, "s": .s, "ts": .ts, "st": .st
         ]
-        if cmd == "ai" { delegate?.engineDidRequestRewrite(); return }
+        if cmd == "cm" { delegate?.engineDidRequestHelper(.commit); return }
+        if cmd == "ai" { delegate?.engineDidRequestHelper(.rewrite); return }
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
         if cmd == "pin" {
             _isZhuyinMode = false; _clearZhuyinSlots()
@@ -535,6 +536,7 @@ final class InputEngine {
             • ,,RL 重載字表
             • ,,PIN 固定同碼字排序  ,,UNPINx 解除
             • ,,AI 改寫選取的文字（需開啟喵米小幫手）
+            • ,,CM 用中文寫 commit 說明，轉成英文貼上
             • ,,C 顯示目前模式
             • ,,H 顯示本說明
 

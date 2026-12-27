@@ -11,11 +11,22 @@ final class SystemTextAccess: TextAccess {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { self.readNow(done) }
     }
 
+    func target(_ done: @escaping (Result<pid_t, TextAccessError>) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { done(self.targetNow()) }
+    }
+
+    private func targetNow() -> Result<pid_t, TextAccessError> {
+        guard !IsSecureEventInputEnabled() else { return .failure(.secureInput) }
+        guard AXIsProcessTrusted() else { return .failure(.noPermission) }
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid != getpid() else { return .failure(.noSelection) }
+        return .success(pid)
+    }
+
     private func readNow(_ done: @escaping (Result<TextSelection, TextAccessError>) -> Void) {
-        guard !IsSecureEventInputEnabled() else { done(.failure(.secureInput)); return }
-        guard AXIsProcessTrusted() else { done(.failure(.noPermission)); return }
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid != getpid() else {
-            done(.failure(.noSelection)); return
+        let pid: pid_t
+        switch targetNow() {
+        case .failure(let error): done(.failure(error)); return
+        case .success(let found): pid = found
         }
         // 確定沒有選取時不送 ⌘C，有些編輯器會因此複製整行
         let visible = selectedText(of: pid)

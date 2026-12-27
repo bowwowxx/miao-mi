@@ -10,7 +10,7 @@ class MockEngineDelegate: InputEngineDelegate {
     var deleteBackCount = 0
     var pastedTexts: [String] = []
     var codeHints: [String] = []
-    var rewriteRequests = 0
+    var helperRequests: [HelperLink.Signal] = []
 
     func engineDidUpdateComposing(_ text: String) { composingUpdates.append(text) }
     func engineDidUpdateCandidates(_ candidates: [String]) { candidateUpdates.append(candidates) }
@@ -20,7 +20,7 @@ class MockEngineDelegate: InputEngineDelegate {
     func engineDidShowToast(_ text: String) { toasts.append(text) }
     func engineDidShowCodeHint(_ text: String, duration: Double) { codeHints.append(text) }
     func engineDidDeleteBack() { deleteBackCount += 1 }
-    func engineDidRequestRewrite() { rewriteRequests += 1 }
+    func engineDidRequestHelper(_ signal: HelperLink.Signal) { helperRequests.append(signal) }
     func engineDidPasteText(_ text: String) { pastedTexts.append(text) }
 
     func reset() {

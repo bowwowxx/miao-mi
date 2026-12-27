@@ -55,6 +55,12 @@ struct HelpTab: View {
                     "輸入法本身不連網，也不會讀取選取的文字",
                 ])
 
+                guide("寫 commit 說明", icon: "arrow.triangle.branch", steps: [
+                    "在終端機打 ,,CM + Space，用中文說改了什麼，按 Enter",
+                    "AI 寫成一行英文，Enter 貼上說明，⌘Enter 貼上整行 git commit -am",
+                    "只會貼上，不會執行；和 AI 改寫共用小幫手與 AI 來源",
+                ])
+
                 guide("同音字查詢", icon: "character.phonetic", steps: [
                     "打 ,,TO + Space 進入同音字模式",
                     "進入後每次送字都會列出該字的同音字",
@@ -118,6 +124,7 @@ struct HelpTab: View {
                     (",,TO", "同音字查詢模式"),
                     (",,RL", "重載字表＋擴充表"),
                     (",,AI", "改寫選取的文字"),
+                    (",,CM", "用中文寫 commit 說明，轉成英文"),
                     (",,PIN", "固定同碼字排序"),
                     (",,UNPINx", "解除碼 x 的固定排序"),
                     (",,C", "顯示當前模式"),

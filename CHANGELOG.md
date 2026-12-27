@@ -4,6 +4,11 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
+## [0.5.0]
+
+### 新增
+- `,,CM`：用中文說改了什麼，由 AI 寫成一行英文 commit message 貼上，也可貼上整行 `git commit -am`。只貼上，不執行。
+
 ## [0.4.1]
 
 ### 變更

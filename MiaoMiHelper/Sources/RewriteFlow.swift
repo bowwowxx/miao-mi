@@ -10,6 +10,8 @@ enum TextAccessError: Error, Equatable { case noPermission, noSelection, secureI
 /// 讀取與替換目前 app 裡選取的文字
 protocol TextAccess: AnyObject {
     func read(_ done: @escaping (Result<TextSelection, TextAccessError>) -> Void)
+    /// 只確認目前的 app 可以貼上，不讀取內容
+    func target(_ done: @escaping (Result<pid_t, TextAccessError>) -> Void)
     /// 貼到目前的選取範圍，之後還原剪貼簿
     func paste(_ text: String)
     func copyToClipboard(_ text: String)
