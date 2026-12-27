@@ -5,6 +5,7 @@ struct PinnedOrderSection: View {
     @State private var code = ""
     @State private var candidates: [String] = []
     @State private var pinned: [String] = []
+    @State private var singleCharOnly = false
     @State private var allPinned: [(code: String, chars: String)] = []
 
     private static let dbPath = AppConstants.pinnedPath
@@ -30,7 +31,8 @@ struct PinnedOrderSection: View {
                         Text("候選字").font(Typo.caption).foregroundStyle(.secondary)
                         ForEach(candidates, id: \.self) { ch in
                             Button {
-                                if !pinned.contains(ch) { pinned.append(ch) }
+                                singleCharOnly = ch.count != 1
+                                if !singleCharOnly && !pinned.contains(ch) { pinned.append(ch) }
                             } label: {
                                 HStack {
                                     Text(ch).font(.system(size: 18))
@@ -78,6 +80,10 @@ struct PinnedOrderSection: View {
                     }
                 }
 
+                if singleCharOnly {
+                    Text("固定排序只支援單字").font(Typo.caption).foregroundStyle(Typo.warn)
+                }
+
                 HStack {
                     Button("儲存") { save(); loadAll() }
                         .disabled(pinned.isEmpty)
@@ -116,55 +122,9 @@ struct PinnedOrderSection: View {
     private func lookup() {
         let c = code.lowercased().trimmingCharacters(in: .whitespaces)
         guard !c.isEmpty else { return }
-        candidates = cinLookup(c)
+        candidates = MiaoMiInputController.cinTable.binLookup(c)
+        singleCharOnly = false
         pinned = loadPinned(c) ?? []
-    }
-
-    private func cinLookup(_ code: String) -> [String] {
-        let paths = [
-            "/Library/Input Methods/MiaoMiIM.app/Contents/Resources/liu.bin",
-            NSHomeDirectory() + "/Library/Application Support/MiaoMi/liu.bin",
-            NSHomeDirectory() + "/Library/MiaoMiIM/liu.bin",
-        ]
-        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
-              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
-              data.count >= 128,
-              data[0] == 0x43, data[1] == 0x49, data[2] == 0x4E, data[3] == 0x4D
-        else { return [] }
-        let entryCount = Int(data.u32(4))
-        let codesOff = Int(data.u32(96))
-        let valsOff = Int(data.u32(100))
-        let stringsOff = Int(data.u32(104))
-        let charsOff = Int(data.u32(108))
-        let codeBytes = Array(code.utf8)
-        // Binary search
-        var lo = 0, hi = entryCount - 1
-        while lo <= hi {
-            let mid = (lo + hi) / 2
-            let eo = codesOff + mid * 6
-            guard eo + 6 <= data.count else { break }
-            let so = stringsOff + Int(data.u32(eo))
-            let sl = Int(data.u16(eo + 4))
-            guard so + sl <= data.count else { break }
-            let key = Array(data[so..<so+sl])
-            if key == codeBytes {
-                // Read chars from vals
-                let ve = valsOff + mid * 4
-                guard ve + 3 <= data.count else { return [] }
-                let vOff = Int(data.u16(ve))
-                let vCnt = Int(data[ve + 2])
-                var result: [String] = []
-                for j in 0..<vCnt {
-                    let off = charsOff + (vOff + j) * 4
-                    guard off + 4 <= data.count else { break }
-                    let cp = data.u32(off)
-                    if let s = Unicode.Scalar(cp) { result.append(String(s)) }
-                }
-                return result
-            }
-            if key.lexicographicallyPrecedes(codeBytes) { lo = mid + 1 } else { hi = mid - 1 }
-        }
-        return []
     }
 
     // MARK: - SQLite
@@ -238,5 +198,3 @@ struct PinnedOrderSection: View {
 }
 
 private let SQLITE_TRANSIENT_ = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-// Data.u16/u32 來自 Shared/DataExt.swift（同一 module）

@@ -17,7 +17,9 @@ final class CINTable {
         var codesOff = 0
         var valsOff = 0
         var stringsOff = 0
-        var charsOff = 0
+        var valueTableOff = 0
+        var valuePoolOff = 0
+        var valueCount = 0
         /// Text fallback + overlay (extras, emoji — small Dict)
         var overlay: [String: [String]] = [:]
         var t2s: [String: String] = [:]
@@ -65,6 +67,9 @@ final class CINTable {
     /// 配置整份反查字典（匯入完成的訊息只要這個數字）。
     var distinctCharCount: Int { current.distinctCharCount() }
 
+    /// 每次重載都會改變；外部快取用它判斷是否過期。
+    var tableGeneration: Int { lock.lock(); defer { lock.unlock() }; return generation }
+
     // MARK: - Reverse lookup caches
     //
     // 只有注音／同音模式與「顯示字碼提示」會用到。
@@ -95,20 +100,18 @@ final class CINTable {
     func reload() {
         var s = Snapshot()
 
-        // 1. Try mmap binary from shared dir
-        let userBin = AppConstants.sharedDir + "/liu.bin"
-        if FileManager.default.fileExists(atPath: userBin) {
-            Self.loadBin(path: userBin, into: &s)
-        }
-        // 2. If no .bin, try compiling .cin → .bin on the fly
-        if s.entryCount == 0 {
-            let cinPath = AppConstants.cinPath
-            if FileManager.default.fileExists(atPath: cinPath) {
-                CINCompiler.compile(src: cinPath, dst: userBin)
-                if FileManager.default.fileExists(atPath: userBin) { Self.loadBin(path: userBin, into: &s) }
-                // Compile failed, try text fallback
-                if s.entryCount == 0 { Self.parseCINIntoOverlay(path: cinPath, into: &s) }
+        let binPath = AppConstants.sharedDir + "/liu.bin"
+        let cinPath = AppConstants.cinPath
+        // 1. .bin 不存在、不是現行版本、損毀，或 liu.cin 比較新 → 由 liu.cin 重編
+        Self.loadBin(path: binPath, into: &s)
+        if FileManager.default.fileExists(atPath: cinPath),
+           s.entryCount == 0 || Self.isNewer(cinPath, than: binPath) {
+            if CINCompiler.compile(src: cinPath, dst: binPath) > 0 {
+                s = Snapshot()
+                Self.loadBin(path: binPath, into: &s)
             }
+            // 2. 編不出來又沒有可用的 .bin → 直接解析文字檔
+            if s.entryCount == 0 { Self.parseCINIntoOverlay(path: cinPath, into: &s) }
         }
         // 3. Extras
         Self.loadExtras(into: &s)
@@ -161,6 +164,14 @@ final class CINTable {
 
     // MARK: - Binary loading
 
+    private static func isNewer(_ a: String, than b: String) -> Bool {
+        func mtime(_ path: String) -> Date? {
+            (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        }
+        guard let ma = mtime(a), let mb = mtime(b) else { return false }
+        return ma > mb
+    }
+
     private static func loadBin(path: String, into s: inout Snapshot) {
         let d: Data
         do { d = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) }
@@ -168,27 +179,39 @@ final class CINTable {
         parseBinData(d, into: &s)
     }
 
+    /// 檢查檔頭與所有區段；不是完整的現行版本就不載入（s 維持空表）。
     private static func parseBinData(_ d: Data, into s: inout Snapshot) {
-        guard d.count >= 128,
-              d[0] == 0x43, d[1] == 0x49, d[2] == 0x4E, d[3] == 0x4D else { return }
-        parseBinHeader(d, into: &s)
-        s.binData = d
-    }
+        guard d.count >= CINCompiler.headerSize,
+              d[0] == 0x43, d[1] == 0x49, d[2] == 0x4E, d[3] == 0x4D,
+              d.u32(112) == CINCompiler.formatVersion else { return }
+        let entryCount = Int(d.u32(4)), valueCount = Int(d.u32(120))
+        let codesOff = Int(d.u32(96)), valsOff = Int(d.u32(100)), stringsOff = Int(d.u32(104))
+        let valueTableOff = Int(d.u32(108)), valuePoolOff = Int(d.u32(116))
+        guard entryCount > 0, valueCount > 0,
+              codesOff == CINCompiler.headerSize,
+              valsOff == codesOff + entryCount * 6,
+              stringsOff == valsOff + entryCount * 8,
+              valueTableOff >= stringsOff,
+              valuePoolOff == valueTableOff + valueCount * 8,
+              valuePoolOff <= d.count else { return }
+        // 最後一筆的結尾必須剛好是區段結尾，截斷的檔案在這裡就會被擋下
+        let lastCode = codesOff + (entryCount - 1) * 6
+        let lastValue = valueTableOff + (valueCount - 1) * 8
+        guard stringsOff + Int(d.u32(lastCode)) + Int(d.u16(lastCode + 4)) == valueTableOff,
+              valuePoolOff + Int(d.u32(lastValue)) + Int(d.u16(lastValue + 4)) == d.count else { return }
 
-    private static func parseBinHeader(_ d: Data, into s: inout Snapshot) {
-        s.entryCount = Int(d.u32(4))
+        s.entryCount = entryCount
+        s.codesOff = codesOff
+        s.valsOff = valsOff
+        s.stringsOff = stringsOff
+        s.valueTableOff = valueTableOff
+        s.valuePoolOff = valuePoolOff
+        s.valueCount = valueCount
         let skLen = Int(d[8])
         if skLen > 0, skLen <= 20, 9 + skLen <= d.count { s.selKeys = (0..<skLen).map { Character(UnicodeScalar(d[9 + $0])) } }
         let cnLen = Int(d.u16(20))
         if cnLen > 0, 22 + cnLen <= d.count, let str = String(data: d[22..<(22+cnLen)], encoding: .utf8) { s.cinName = str }
-        s.codesOff = Int(d.u32(96))
-        s.valsOff = Int(d.u32(100))
-        s.stringsOff = Int(d.u32(104))
-        s.charsOff = Int(d.u32(108))
-        guard s.codesOff >= 128, s.codesOff < s.valsOff, s.valsOff < s.stringsOff,
-              s.stringsOff < s.charsOff, s.charsOff <= d.count else {
-            s.entryCount = 0; return
-        }
+        s.binData = d
     }
 
     private static func computeMaxCodeLength(_ s: inout Snapshot) {
@@ -298,6 +321,10 @@ final class CINTable {
     // MARK: - Lookup (public API)
 
     func lookup(_ code: String) -> [String] { current.lookup(code) }
+    /// 只查主字表（不含擴充表）— 設定頁用
+    func binLookup(_ code: String) -> [String] { current.binLookup(code) }
+    /// 主字表的所有字碼（不含擴充表，否則使用者的快捷碼會被判定成與自己衝突）
+    func binCodes() -> Set<String> { current.binCodes() }
     func hasPrefix(_ prefix: String) -> Bool { current.hasPrefix(prefix) }
     func validNextKeys(after prefix: String) -> Set<Character> { current.validNextKeys(after: prefix) }
     func wildcardLookup(_ pattern: String) -> [String] { current.wildcardLookup(pattern) }
@@ -341,21 +368,17 @@ fileprivate extension CINTable.Snapshot {
     }
 
     @inline(__always) func readChars(_ d: Data, at i: Int) -> [String] {
-        let entryOff = valsOff + i * 4
-        guard entryOff >= 0, entryOff + 3 <= d.count else { return [] }
-        let vOff = Int(d.u16(entryOff))
-        let vCnt = Int(d[entryOff + 2])
-        guard vCnt > 0 else { return [] }
-        // Validate that all values fit within charsOff region
-        let firstOff = charsOff + vOff * 4
-        let lastOff = charsOff + (vOff + vCnt - 1) * 4 + 4
-        guard firstOff >= charsOff, lastOff <= d.count else { return [] }
+        let entryOff = valsOff + i * 8
+        let first = Int(d.u32(entryOff)), cnt = Int(d.u16(entryOff + 4))
+        guard first + cnt <= valueCount else { return [] }
         var r: [String] = []
-        r.reserveCapacity(vCnt)
-        for j in 0..<vCnt {
-            let off = charsOff + (vOff + j) * 4
-            let cp = d.u32(off)
-            if let s = Unicode.Scalar(cp) { r.append(String(s)) }
+        r.reserveCapacity(cnt)
+        for j in first..<(first + cnt) {
+            let off = valueTableOff + j * 8
+            let start = valuePoolOff + Int(d.u32(off)), len = Int(d.u16(off + 4))
+            guard start + len <= d.count,
+                  let s = String(data: d[start..<(start + len)], encoding: .utf8) else { continue }
+            r.append(s)
         }
         return r
     }
@@ -437,12 +460,20 @@ fileprivate extension CINTable.Snapshot {
 
     // MARK: Lookup
 
+    func binLookup(_ code: String) -> [String] {
+        let idx = binSearch(code.lowercased())
+        guard idx >= 0, let d = binData else { return [] }
+        return readChars(d, at: idx)
+    }
+
+    func binCodes() -> Set<String> {
+        guard let d = binData else { return [] }
+        return Set((0..<entryCount).map { readCode(d, at: $0) })
+    }
+
     func lookup(_ code: String) -> [String] {
-        let c = code.lowercased()
-        var result: [String] = []
-        let idx = binSearch(c)
-        if idx >= 0, let d = binData { result = readChars(d, at: idx) }
-        if let extra = overlay[c] { result = extra + result }
+        let result = binLookup(code)
+        if let extra = overlay[code.lowercased()] { return extra + result }
         return result
     }
 

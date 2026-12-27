@@ -1,8 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Data.u16/u32 來自 Shared/DataExt.swift（同一 module）
-
 struct ShortcutTab: View {
     @State private var code = ""
     @State private var content = ""
@@ -17,7 +15,8 @@ struct ShortcutTab: View {
         case existsInCIN(String), existsInShortcuts(String)
     }
 
-    private static var cinCodes: Set<String>?
+    /// 主字表字碼快取；字表重載（generation 改變）後失效
+    private static var cinCodes: (generation: Int, codes: Set<String>)?
     private static let dir = AppConstants.tablesDir + "/"
     private static let filePath = dir + "user_shortcuts.txt"
 
@@ -231,39 +230,11 @@ struct ShortcutTab: View {
     }
 
     private static func getCINCodes() -> Set<String> {
-        if let cached = cinCodes { return cached }
-        let codes = loadCINCodes()
-        cinCodes = codes
-        return codes
-    }
-
-    static func loadCINCodes() -> Set<String> {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("MiaoMi").path
-        let paths = [
-            appSupport + "/liu.bin",
-            "/Library/Input Methods/MiaoMiIM.app/Contents/Resources/liu.bin",
-            NSHomeDirectory() + "/Library/MiaoMiIM/liu.bin",
-        ]
-        guard let path = paths.first(where: { FileManager.default.fileExists(atPath: $0) }),
-              let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
-              data.count >= 128,
-              data[0] == 0x43, data[1] == 0x49, data[2] == 0x4E, data[3] == 0x4D
-        else { return [] }
-        let entryCount = Int(data.u32(4))
-        let codesOff = Int(data.u32(96))
-        let stringsOff = Int(data.u32(104))
-        var codes = Set<String>()
-        for i in 0..<entryCount {
-            let eo = codesOff + i * 6
-            guard eo + 6 <= data.count else { break }
-            let so = stringsOff + Int(data.u32(eo))
-            let sl = Int(data.u16(eo + 4))
-            guard so + sl <= data.count else { continue }
-            if let s = String(data: data[so..<so+sl], encoding: .ascii) {
-                codes.insert(s.lowercased())
-            }
-        }
+        let table = MiaoMiInputController.cinTable
+        let generation = table.tableGeneration
+        if let cached = cinCodes, cached.generation == generation { return cached.codes }
+        let codes = table.binCodes()
+        cinCodes = (generation, codes)
         return codes
     }
 

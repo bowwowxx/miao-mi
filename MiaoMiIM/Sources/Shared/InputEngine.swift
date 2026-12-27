@@ -310,6 +310,8 @@ final class InputEngine {
         // Pin mode: pick candidate into pinned list
         if _isPinMode && !_pinCode.isEmpty {
             let ch = _currentCandidates[index]
+            // pinned.db 以單字拆分儲存，多字詞存進去會被拆散
+            guard ch.count == 1 else { delegate?.engineDidShowToast("固定排序只支援單字"); return }
             if !_pinPicked.contains(ch) {
                 _pinPicked.append(ch)
                 _composing = "PIN:" + _pinCode + " → " + _pinPicked.joined()

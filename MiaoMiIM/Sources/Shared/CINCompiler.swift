@@ -8,13 +8,18 @@ import Foundation
 ///    NEVER pre-compile or bundle .bin files — they are derived from copyrighted material.
 enum CINCompiler {
 
-    /// Compile cin at `srcPath` → write bin to `dstPath`. Returns entry count or 0 on failure.
+    /// `liu.bin` 格式版本（檔頭位移 112）；讀取端只接受同一版。
+    static let formatVersion: UInt32 = 2
+    static let headerSize = 128
+
+    /// 把 `srcPath` 的 .cin 編成 .bin。先寫同資料夾的暫存檔再 rename 替換，
+    /// 不動到正被 mmap 的舊檔。成功回傳字碼數；失敗回傳 0，且 `dstPath` 維持原狀。
     @discardableResult
     static func compile(src srcPath: String, dst dstPath: String) -> Int {
         guard let data = FileManager.default.contents(atPath: srcPath),
               let content = String(data: data, encoding: .utf8) else { return 0 }
 
-        var entries: [(code: String, chars: [String])] = []
+        var entries: [(code: String, values: [String])] = []
         var codeMap: [String: Int] = [:]  // code → index in entries
         var selkeys = "0123456789"
         var cname = ""
@@ -36,12 +41,15 @@ enum CINCompiler {
             else { parts = t.split(separator: " ", maxSplits: 1).map(String.init) }
             guard parts.count == 2 else { return }
             let code = parts[0].lowercased()
-            let char = parts[1].trimmingCharacters(in: .whitespaces)
+            guard code.utf8.allSatisfy({ $0 < 0x80 }) else {
+                DebugLog.log("CINCompiler: 略過非 ASCII 字碼 \(code)"); return
+            }
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
             if let idx = codeMap[code] {
-                entries[idx].chars.append(char)
+                entries[idx].values.append(value)
             } else {
                 codeMap[code] = entries.count
-                entries.append((code, [char]))
+                entries.append((code, [value]))
             }
         }
 
@@ -49,88 +57,78 @@ enum CINCompiler {
         entries.sort { $0.code < $1.code }
         guard !entries.isEmpty else { return 0 }
 
-        // Build strings section
-        var stringsBuf = Data()
-        var codeEntries: [(off: Int, len: Int)] = []
-        for e in entries {
-            let b = e.code.data(using: .ascii) ?? Data()
-            codeEntries.append((stringsBuf.count, b.count))
-            stringsBuf.append(b)
+        guard let buf = encode(entries, selkeys: selkeys, cname: cname) else {
+            DebugLog.log("CINCompiler: 數值超出格式範圍，編譯中止"); return 0
         }
 
-        // Build chars section
-        var charsBuf = Data()
-        var valEntries: [(off: Int, cnt: Int)] = []
-        for e in entries {
-            let off = charsBuf.count / 4
-            var cnt = 0
-            for ch in e.chars {
-                for scalar in ch.unicodeScalars {
-                    var cp = scalar.value.littleEndian
-                    charsBuf.append(Data(bytes: &cp, count: 4))
-                    cnt += 1
-                }
-            }
-            valEntries.append((off, cnt))
-        }
-
-        // Header (128 bytes)
-        let headerSize = 128
-        var header = Data(count: headerSize)
-        header[0] = 0x43; header[1] = 0x49; header[2] = 0x4E; header[3] = 0x4D // "CINM"
-        header.writeU32(4, UInt32(entries.count))
-        let skData = selkeys.data(using: .ascii) ?? Data()
-        header[8] = UInt8(min(skData.count, 10))
-        header.replaceSubrange(9..<(9 + min(skData.count, 10)), with: skData.prefix(10))
-        let cnData = (cname.data(using: .utf8) ?? Data()).prefix(64)
-        header.writeU16(20, UInt16(cnData.count))
-        header.replaceSubrange(22..<(22 + cnData.count), with: cnData)
-
-        // Code index
-        var codeIdx = Data()
-        for e in codeEntries {
-            codeIdx.appendU32(UInt32(e.off))
-            codeIdx.appendU16(UInt16(e.len))
-        }
-
-        // Val index
-        var valIdx = Data()
-        for e in valEntries {
-            guard e.off <= Int(UInt16.max) else {
-                DebugLog.log("CINCompiler: val offset \(e.off) exceeds UInt16 range, clamping")
-                valIdx.appendU16(UInt16.max)
-                valIdx.append(UInt8(min(e.cnt, 255)))
-                valIdx.append(0)
-                continue
-            }
-            valIdx.appendU16(UInt16(e.off))
-            valIdx.append(UInt8(min(e.cnt, 255)))
-            valIdx.append(0) // reserved
-        }
-
-        // Section offsets
-        let codesOff = headerSize
-        let valsOff = codesOff + codeIdx.count
-        let stringsOff = valsOff + valIdx.count
-        let charsOff = stringsOff + stringsBuf.count
-        header.writeU32(96, UInt32(codesOff))
-        header.writeU32(100, UInt32(valsOff))
-        header.writeU32(104, UInt32(stringsOff))
-        header.writeU32(108, UInt32(charsOff))
-
-        // Assemble + write
-        var buf = header
-        buf.append(codeIdx)
-        buf.append(valIdx)
-        buf.append(stringsBuf)
-        buf.append(charsBuf)
-
-        do {
-            try buf.write(to: URL(fileURLWithPath: dstPath))
-            return entries.count
-        } catch {
+        let tmpPath = dstPath + ".\(UUID().uuidString).tmp"
+        do { try buf.write(to: URL(fileURLWithPath: tmpPath)) } catch {
+            DebugLog.log("CINCompiler: 寫入失敗 \(error.localizedDescription)")
+            try? FileManager.default.removeItem(atPath: tmpPath)
             return 0
         }
+        guard rename(tmpPath, dstPath) == 0 else {
+            try? FileManager.default.removeItem(atPath: tmpPath)
+            return 0
+        }
+        return entries.count
+    }
+
+    /// 組出 v2 內容；任何數值超出欄位範圍就回傳 nil，不截斷。
+    private static func encode(_ entries: [(code: String, values: [String])],
+                               selkeys: String, cname: String) -> Data? {
+        var codes = Data(), vals = Data(), strings = Data(), valueTable = Data(), pool = Data()
+        var valueCount = 0
+        for e in entries {
+            guard let codeOff = UInt32(exactly: strings.count),
+                  let codeLen = UInt16(exactly: e.code.utf8.count),
+                  let firstValue = UInt32(exactly: valueCount),
+                  let count = UInt16(exactly: e.values.count) else { return nil }
+            codes.appendU32(codeOff)
+            codes.appendU16(codeLen)
+            strings.append(contentsOf: e.code.utf8)
+            vals.appendU32(firstValue)
+            vals.appendU16(count)
+            vals.appendU16(0) // reserved
+            for v in e.values {
+                guard let off = UInt32(exactly: pool.count),
+                      let len = UInt16(exactly: v.utf8.count) else { return nil }
+                valueTable.appendU32(off)
+                valueTable.appendU16(len)
+                valueTable.appendU16(0) // reserved
+                pool.append(contentsOf: v.utf8)
+            }
+            valueCount += e.values.count
+        }
+
+        let codesOff = headerSize
+        let valsOff = codesOff + codes.count
+        let stringsOff = valsOff + vals.count
+        let valueTableOff = stringsOff + strings.count
+        let valuePoolOff = valueTableOff + valueTable.count
+        // 後面的位移最大，它放得下，前面的就都放得下
+        guard UInt32(exactly: valuePoolOff) != nil, UInt32(exactly: valueCount) != nil else { return nil }
+
+        var buf = Data(count: headerSize)
+        buf.replaceSubrange(0..<4, with: [0x43, 0x49, 0x4E, 0x4D]) // "CINM"
+        buf.writeU32(4, UInt32(entries.count))
+        let skData = (selkeys.data(using: .ascii) ?? Data()).prefix(10)
+        buf[8] = UInt8(skData.count)
+        buf.replaceSubrange(9..<(9 + skData.count), with: skData)
+        let cnData = Data(cname.utf8).prefix(64)
+        buf.writeU16(20, UInt16(cnData.count))
+        buf.replaceSubrange(22..<(22 + cnData.count), with: cnData)
+        buf.writeU32(96, UInt32(codesOff))
+        buf.writeU32(100, UInt32(valsOff))
+        buf.writeU32(104, UInt32(stringsOff))
+        buf.writeU32(108, UInt32(valueTableOff))
+        buf.writeU32(112, formatVersion)
+        buf.writeU32(116, UInt32(valuePoolOff))
+        buf.writeU32(120, UInt32(valueCount))
+        // 124：保留，填 0
+
+        for section in [codes, vals, strings, valueTable, pool] { buf.append(section) }
+        return buf
     }
 }
 
