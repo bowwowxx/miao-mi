@@ -6,17 +6,55 @@ final class CodeCoach {
     /// 同一個字在這段時間內不重複提示
     static let repeatInterval: TimeInterval = 600
 
+    /// 只有兩個總數，不含是哪些字
+    struct Counts: Equatable {
+        var hints = 0
+        /// 提示後改用最短碼打出同一字的次數
+        var adopted = 0
+    }
+
+    private(set) var counts: Counts
+    private var dirty = false
+    private let save: (Counts) -> Void
     private let now: () -> Date
     private var lastHinted: [String: Date] = [:]
+    /// 提示過、還沒改用短碼的字 → 提示的字碼
+    private var pending: [String: String] = [:]
 
-    init(now: @escaping () -> Date = Date.init) { self.now = now }
+    init(counts: Counts = Counts(), save: @escaping (Counts) -> Void = { _ in }, now: @escaping () -> Date = Date.init) {
+        self.counts = counts
+        self.save = save
+        self.now = now
+    }
 
     /// 剛以 `typed` 送出 `text`。該提示時回傳較短的字碼。
     func hint(for text: String, typed: String, in table: CINTable) -> String? {
+        if let code = pending[text], code.count == typed.count, table.binLookup(typed).contains(text) {
+            pending[text] = nil
+            counts.adopted += 1
+            dirty = true
+        }
         guard let shorter = table.shorterCode(for: text, typed: typed) else { return nil }
         let time = now()
         if let last = lastHinted[text], time.timeIntervalSince(last) < Self.repeatInterval { return nil }
         lastHinted[text] = time
+        pending[text] = shorter
+        counts.hints += 1
+        dirty = true
         return shorter
+    }
+
+    /// 停用輸入法時呼叫；按鍵路徑只改記憶體
+    func flush() {
+        guard dirty else { return }
+        dirty = false
+        save(counts)
+    }
+
+    func reset() {
+        counts = Counts()
+        pending = [:]
+        dirty = false
+        save(counts)
     }
 }

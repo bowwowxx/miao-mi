@@ -67,7 +67,7 @@ class MiaoMiInputController: IMKInputController {
     /// 每個 client 各有引擎，但中／英文選擇共用同一份狀態，不依賴啟用回呼複製。
     private static let languageState = InputLanguageState()
     /// 拆碼教練也共用，換 app 才不會重複提示同一個字
-    static let codeCoach = CodeCoach()
+    static let codeCoach = CodeCoach(counts: MiaoMiPrefs.coachCounts, save: { MiaoMiPrefs.coachCounts = $0 })
     private var lastCommittedLength: Int = 0
     private static var hasPromptedImport = false
     private static var showFirstUseTip = false
@@ -292,6 +292,7 @@ class MiaoMiInputController: IMKInputController {
 
     override func deactivateServer(_ sender: Any!) {
         _ = engine.consumePendingSpace()   // 旗標不帶到下一次啟用
+        defer { Self.codeCoach.flush() }   // 停用時的送字也要算進去
         newEngineLastShiftDown = 0
         newEngineShiftUsed = false
         guard Self.activeSession === self else {

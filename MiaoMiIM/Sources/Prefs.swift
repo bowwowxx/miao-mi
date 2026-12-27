@@ -80,6 +80,15 @@ struct MiaoMiPrefs {
         set { defaults.set(newValue, forKey: "codeCoach") }
     }
 
+    /// 拆碼教練的兩個總數
+    static var coachCounts: CodeCoach.Counts {
+        get { .init(hints: defaults.integer(forKey: "coachHints"), adopted: defaults.integer(forKey: "coachAdopted")) }
+        set {
+            defaults.set(newValue.hints, forKey: "coachHints")
+            defaults.set(newValue.adopted, forKey: "coachAdopted")
+        }
+    }
+
     // MARK: - Mode toast
 
     /// Toast font size
