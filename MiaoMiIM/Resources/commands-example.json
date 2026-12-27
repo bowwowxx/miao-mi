@@ -1,0 +1,5 @@
+{
+  "ss": { "type": "shell", "run": "~/Library/Application\\ Support/MiaoMi/miaomi_capture.sh screen" },
+  "ws": { "type": "shell", "run": "~/Library/Application\\ Support/MiaoMi/miaomi_capture.sh window" },
+  "cs": { "type": "shell", "run": "~/Library/Application\\ Support/MiaoMi/miaomi_capture.sh select" }
+}

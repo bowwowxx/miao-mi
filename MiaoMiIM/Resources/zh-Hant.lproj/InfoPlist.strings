@@ -1,0 +1,5 @@
+/* 輸入法選單顯示名稱：input mode 的名稱以 mode key 查表（比照 Squirrel） */
+"tips.bowwow.inputmethod.miaomi" = "喵米";
+"tips.bowwow.inputmethod.miaomi.MiaoMi" = "喵米";
+"CFBundleName" = "喵米";
+"CFBundleDisplayName" = "喵米";
