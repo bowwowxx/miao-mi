@@ -23,6 +23,7 @@ final class InputEngine {
     private let zhuyinLookup: ZhuyinLookup
     private let prefs: IMEPreferences
     private let languageState: InputLanguageState
+    private let codeCoach: CodeCoach
     private let lock = NSRecursiveLock()
 
     private func sync<T>(_ body: () -> T) -> T {
@@ -34,12 +35,14 @@ final class InputEngine {
          pinnedStore: PinnedStore? = nil,
          zhuyinLookup: ZhuyinLookup = .shared,
          prefs: IMEPreferences = DefaultPreferences.shared,
-         languageState: InputLanguageState = InputLanguageState()) {
+         languageState: InputLanguageState = InputLanguageState(),
+         codeCoach: CodeCoach = CodeCoach()) {
         self.cinTable = cinTable ?? CINTable()
         self.pinnedStore = pinnedStore ?? PinnedStore()
         self.zhuyinLookup = zhuyinLookup
         self.prefs = prefs
         self.languageState = languageState
+        self.codeCoach = codeCoach
         self.ranker = CandidateRanker(prefs: prefs)
         CommaCommandRunner.reload()
     }
@@ -718,6 +721,8 @@ final class InputEngine {
         _prevCommitted = _lastCommitted
         _lastCommitted = text.count == 1 ? text : String(text.suffix(1))
 
+        // 教練只看一般打字：萬用字元、注音、同音字都不算
+        let typed = _isWildcard || _isZhuyinMode || _isSameSoundMode ? "" : _composing
         _composing = ""; _currentCandidates = []
         _isWildcard = false
         if _isSameSoundMode {
@@ -729,6 +734,11 @@ final class InputEngine {
         }
         _notifyCandidates()
 
+        if prefs.codeCoach, !typed.isEmpty,
+           let shorter = codeCoach.hint(for: text, typed: typed, in: cinTable) {
+            delegate?.engineDidShowCodeHint("\(text) → \(shorter)", duration: 1.5)
+            return
+        }
         if text.count == 1 && prefs.showCodeHint && MemoryBudget.canAfford(MemoryBudget.reverseTable) {
             let codes = cinTable.reverseLookup(text)
             if !codes.isEmpty {

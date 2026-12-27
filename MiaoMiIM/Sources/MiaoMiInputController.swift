@@ -66,6 +66,8 @@ class MiaoMiInputController: IMKInputController {
     private static var lastDeactivateTime: Date = .distantPast
     /// 每個 client 各有引擎，但中／英文選擇共用同一份狀態，不依賴啟用回呼複製。
     private static let languageState = InputLanguageState()
+    /// 拆碼教練也共用，換 app 才不會重複提示同一個字
+    static let codeCoach = CodeCoach()
     private var lastCommittedLength: Int = 0
     private static var hasPromptedImport = false
     private static var showFirstUseTip = false
@@ -163,6 +165,7 @@ class MiaoMiInputController: IMKInputController {
         let rect = NSRect(x: screen.frame.midX - w/2, y: screen.frame.midY + 60, width: w, height: h)
         let win = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         win.level = .popUpMenu
+        win.ignoresMouseEvents = true   // 只是提示，不擋住底下的點擊
         win.isOpaque = false; win.backgroundColor = .clear
         let bg = NSVisualEffectView(frame: NSRect(origin: .zero, size: rect.size))
         bg.material = .hudWindow; bg.state = .active; bg.wantsLayer = true; bg.layer?.cornerRadius = 8
@@ -500,7 +503,7 @@ extension MiaoMiInputController {
         // 字表由 `static let cinTable` 的初始化器載一次就好 — 這裡不能再 reload()，
         // 否則每換一個 app（＝每個 controller 第一次取 engine）就整表重載一次
         let e = InputEngine(cinTable: Self.cinTable, pinnedStore: Self.pinnedStore,
-                            languageState: Self.languageState)
+                            languageState: Self.languageState, codeCoach: Self.codeCoach)
         e.delegate = self
         objc_setAssociatedObject(self, &Self._engineKey, e, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         return e

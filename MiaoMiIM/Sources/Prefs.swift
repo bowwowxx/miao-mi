@@ -74,6 +74,12 @@ struct MiaoMiPrefs {
         set { defaults.set(newValue, forKey: "showCodeHint") }
     }
 
+    /// 拆碼教練：送字後，若同一字有更短的字碼就提示（預設開）
+    static var codeCoach: Bool {
+        get { defaults.object(forKey: "codeCoach") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "codeCoach") }
+    }
+
     // MARK: - Mode toast
 
     /// Toast font size

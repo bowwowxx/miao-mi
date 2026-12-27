@@ -5,17 +5,20 @@ final class MockPreferences: IMEPreferences {
     var autoCommit: Bool
     var fuzzyMatch: Bool
     var showCodeHint: Bool
+    var codeCoach: Bool
     var punctuationPairing: Bool
     var englishTrailingSpace: Bool
 
     init(autoCommit: Bool = false,
          fuzzyMatch: Bool = true,
          showCodeHint: Bool = false,
+         codeCoach: Bool = false,
          punctuationPairing: Bool = false,
          englishTrailingSpace: Bool = false) {
         self.autoCommit = autoCommit
         self.fuzzyMatch = fuzzyMatch
         self.showCodeHint = showCodeHint
+        self.codeCoach = codeCoach
         self.punctuationPairing = punctuationPairing
         self.englishTrailingSpace = englishTrailingSpace
     }
