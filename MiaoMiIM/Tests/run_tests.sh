@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # UI-only files to exclude
 EXCLUDE="ModeToast|AppDelegate|MiaoMiInputController|DebugLog"
 
-SOURCES=$(find Sources Sources/Shared -maxdepth 1 -name '*.swift' | grep -Ev "$EXCLUDE" | sort -u)
+SOURCES=$(find Sources Sources/Shared ../MiaoMiHelper/Sources -maxdepth 1 -name '*.swift' | grep -Ev "$EXCLUDE" | sort -u)
 TEST_SOURCES=$(find Tests -name '*.swift' | sort)
 
 echo "Compiling test runner..."
