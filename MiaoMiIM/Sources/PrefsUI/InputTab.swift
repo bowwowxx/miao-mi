@@ -11,6 +11,7 @@ private let inputOptions: [InputOption] = {
     var opts: [InputOption] = []
     opts += [
     .init(id: "autoCommit",           label: "自動送字",  icon: "arrow.right.circle",    desc: "滿碼自動送出"),
+    .init(id: "codeCoach",            label: "拆碼教練",  icon: "graduationcap",         desc: "有更短的碼就提示"),
     .init(id: "showCodeHint",         label: "拆碼提示",  icon: "eye",                   desc: "送字後顯示碼"),
     .init(id: "homophoneMultiReading",label: "同音多讀",  icon: "speaker.wave.2",        desc: "含罕見讀音"),
     .init(id: "fuzzyMatch",           label: "模糊匹配",  icon: "magnifyingglass",       desc: "鄰鍵容錯"),
@@ -92,6 +93,7 @@ struct InputTab: View {
                         toggleCard(opt)
                     }
                 }
+                if store.codeCoach { CoachCountRow() }
 
                 // ── 中／英切換 ──
                 SectionDivider()
@@ -165,6 +167,7 @@ struct InputTab: View {
     private func binding(for key: String) -> Binding<Bool> {
         switch key {
         case "autoCommit":            return $store.autoCommit
+        case "codeCoach":             return $store.codeCoach
         case "showCodeHint":          return $store.showCodeHint
         case "homophoneMultiReading": return $store.homophoneMultiReading
         case "fuzzyMatch":            return $store.fuzzyMatch
@@ -173,4 +176,27 @@ struct InputTab: View {
         default:                      return .constant(false)
         }
     }
+}
+
+/// 拆碼教練的統計（只有兩個總數）
+private struct CoachCountRow: View {
+    @State private var counts = MiaoMiInputController.codeCoach.counts
+
+    var body: some View {
+        HStack {
+            Text("拆碼教練：已提示 \(counts.hints) 次，其中 \(counts.adopted) 次改用了短碼")
+                .font(Typo.hint).foregroundStyle(.secondary)
+            Spacer()
+            Button("歸零") {
+                MiaoMiInputController.codeCoach.reset()
+                refresh()
+            }
+            .disabled(counts == .init())
+        }
+        .onAppear { refresh() }
+        // 設定視窗關閉只是隱藏，再打開時要重新讀取
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
+    }
+
+    private func refresh() { counts = MiaoMiInputController.codeCoach.counts }
 }

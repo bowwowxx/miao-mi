@@ -65,6 +65,10 @@ import Foundation
         get { access(keyPath: \.showCodeHint); return ud.object(forKey: "showCodeHint") as? Bool ?? false }
         set { withMutation(keyPath: \.showCodeHint) { ud.set(newValue, forKey: "showCodeHint") }; postChange() }
     }
+    var codeCoach: Bool {
+        get { access(keyPath: \.codeCoach); return ud.object(forKey: "codeCoach") as? Bool ?? true }
+        set { withMutation(keyPath: \.codeCoach) { ud.set(newValue, forKey: "codeCoach") }; postChange() }
+    }
     var homophoneMultiReading: Bool {
         get { access(keyPath: \.homophoneMultiReading); return ud.object(forKey: "homophoneMultiReading") as? Bool ?? false }
         set { withMutation(keyPath: \.homophoneMultiReading) { ud.set(newValue, forKey: "homophoneMultiReading") }; postChange() }

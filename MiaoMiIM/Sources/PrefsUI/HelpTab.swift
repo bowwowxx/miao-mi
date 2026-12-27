@@ -35,6 +35,13 @@ struct HelpTab: View {
                     "Tab / 方向鍵翻頁選字",
                 ])
 
+                guide("拆碼教練", icon: "graduationcap", steps: [
+                    "送字後，若同一個字有更短的字碼就會提示，例如「好 → ab」",
+                    "同一個字十分鐘內只提示一次；不改變候選字與排序",
+                    "只統計提示與改用短碼的總次數，不記錄是哪些字",
+                    "可在「輸入」分頁關閉",
+                ])
+
                 guide("同音字查詢", icon: "character.phonetic", steps: [
                     "打 ,,TO + Space 進入同音字模式",
                     "進入後每次送字都會列出該字的同音字",
