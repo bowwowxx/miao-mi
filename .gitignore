@@ -8,3 +8,7 @@ __pycache__/
 .claude/
 /MiaoMiIM.zip
 /MiaoMi-*.pkg
+
+# 字表有版權，任何字表檔都不進 repo
+*.cin
+liu*.bin
