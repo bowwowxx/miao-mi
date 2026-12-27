@@ -81,6 +81,8 @@ do_install() {
     sudo rm -rf "$INSTALL_DIR/MiaoMiIM.app"
     sudo cp -R "$IM_APP" "$INSTALL_DIR/"
     sudo chmod -R a+rX "$INSTALL_DIR/MiaoMiIM.app"
+    # 輸入密碼時系統可能又把舊版叫起來，複製完要再關一次，否則會繼續跑舊程式
+    killall MiaoMiIM 2>/dev/null || true; sleep 1
     ok "輸入法已安裝"
 
     printf "${C}> 重新啟動輸入法...${N}\n"
