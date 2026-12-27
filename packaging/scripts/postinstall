@@ -1,0 +1,23 @@
+#!/bin/bash
+# 以 root 執行。輸入法由安裝檔放好，這裡把小幫手裝進登入者的 ~/Applications
+set -e
+user=$(stat -f %Su /dev/console)
+case "$user" in ""|root|loginwindow|_mbsetupuser) echo "沒有登入的使用者，略過小幫手"; exit 0;; esac
+uid=$(id -u "$user")
+home=$(dscl . -read "/Users/$user" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+[ -d "$home" ] || { echo "找不到使用者資料夾"; exit 1; }
+as_user() { launchctl asuser "$uid" sudo -u "$user" "$@"; }
+
+app="$home/Applications/MiaoMiHelper.app"
+as_user mkdir -p "$home/Applications"
+as_user rm -rf "$app"
+cp -R "$(dirname "$0")/MiaoMiHelper.app" "$app"
+chown -R "$user:$(id -g "$user")" "$app"
+
+# 臨時簽章每版不同，舊的「輔助使用」授權已失效，清掉才會重新引導
+as_user tccutil reset Accessibility tips.bowwow.miaomi.helper >/dev/null 2>&1 || true
+# 安裝期間系統可能又把舊版叫起來
+killall MiaoMiIM 2>/dev/null || true
+as_user open "/Library/Input Methods/MiaoMiIM.app" || true
+as_user open "$app" || true
+exit 0

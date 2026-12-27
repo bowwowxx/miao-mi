@@ -4,7 +4,10 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
-## 未發佈
+## [0.5.2]
+
+### 新增
+- 安裝檔 `MiaoMi-版本.pkg`（`./miaomi.sh pkg`），不需要開發工具與編譯。
 
 ### 修正
 - 用臨時簽章重裝後，`,,AI` 與 `,,CM` 只會開啟設定視窗：安裝時會清掉失效的「輔助使用」授權，並提示重新授權。

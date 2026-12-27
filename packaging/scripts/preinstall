@@ -1,0 +1,3 @@
+#!/bin/bash
+killall MiaoMiIM MiaoMiHelper 2>/dev/null
+exit 0

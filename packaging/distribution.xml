@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>喵米 MiaoMi __VERSION__</title>
+    <license file="LICENSE.txt"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+    <domains enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="14.0"/></allowed-os-versions></volume-check>
+    <choices-outline><line choice="miaomi"/></choices-outline>
+    <choice id="miaomi" title="喵米"><pkg-ref id="tips.bowwow.miaomi.pkg"/></choice>
+    <pkg-ref id="tips.bowwow.miaomi.pkg" version="__VERSION__">miaomi.pkg</pkg-ref>
+</installer-gui-script>

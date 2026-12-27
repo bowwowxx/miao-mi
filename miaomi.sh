@@ -8,6 +8,7 @@ cd "$ROOT"
 #       ./miaomi.sh build      只編譯
 #       ./miaomi.sh install    只安裝（已編譯過）
 #       ./miaomi.sh uninstall  移除
+#       ./miaomi.sh pkg        編譯並打包成 MiaoMi-版本.pkg
 # 只支援 Apple Silicon（arm64）
 
 G='\033[32m'; Y='\033[33m'; R='\033[31m'; C='\033[36m'; N='\033[0m'
@@ -154,6 +155,31 @@ do_install() {
     fi
 }
 
+# 安裝檔會給別人下載，小幫手一律改用臨時簽章：開發憑證的名稱含有開發者信箱
+do_pkg() {
+    build_all
+    local VER; VER=$(grep -m1 '^## \[' "$ROOT/CHANGELOG.md" | sed 's/.*\[\(.*\)\].*/\1/')
+    local W; W=$(mktemp -d)
+    mkdir -p "$W/root/Library/Input Methods" "$W/res"
+    cp -R "$IM_APP" "$W/root/Library/Input Methods/"
+    cp -R "$ROOT/packaging/scripts" "$W/scripts"
+    cp -R "$HELPER_APP" "$W/scripts/"
+    codesign --force --sign - "$W/scripts/MiaoMiHelper.app" 2>/dev/null
+    cp "$ROOT/packaging/resources/conclusion.html" "$W/res/"
+    cp "$ROOT/LICENSE" "$W/res/LICENSE.txt"
+    # 關掉 relocatable，否則安裝程式可能改裝到其他同 bundle id 的位置（例如 build/）
+    pkgbuild --analyze --root "$W/root" "$W/c.plist" >/dev/null
+    /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$W/c.plist"
+    # 不比較版本，重裝或換回舊版時才不會被略過
+    /usr/libexec/PlistBuddy -c "Set :0:BundleIsVersionChecked false" "$W/c.plist"
+    pkgbuild --root "$W/root" --component-plist "$W/c.plist" --scripts "$W/scripts" \
+        --identifier tips.bowwow.miaomi.pkg --version "$VER" --install-location / "$W/miaomi.pkg" >/dev/null
+    sed "s/__VERSION__/$VER/g" "$ROOT/packaging/distribution.xml" > "$W/d.xml"
+    productbuild --distribution "$W/d.xml" --resources "$W/res" --package-path "$W" "$ROOT/MiaoMi-$VER.pkg" >/dev/null
+    rm -rf "$W"
+    ok "MiaoMi-$VER.pkg"
+}
+
 do_uninstall() {
     printf "確定要移除喵米？[y/N] "; read -r c
     [[ "$c" =~ ^[Yy]$ ]] || { echo "已取消。"; return; }
@@ -172,6 +198,7 @@ case "${1:-}" in
     build)     build_all;;
     install)   do_install;;
     uninstall) do_uninstall;;
+    pkg)       do_pkg;;
     "")        build_all; do_install;;
-    *)         echo "用法: $0 [build|install|uninstall]"; exit 1;;
+    *)         echo "用法: $0 [build|install|uninstall|pkg]"; exit 1;;
 esac

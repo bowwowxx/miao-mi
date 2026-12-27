@@ -29,6 +29,13 @@ macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零第三方依賴。衍�
 
 需要 Apple Silicon、macOS 14 以上，以及自備合法取得的嘸蝦米字表 `liu.cin`（UTF-8，本專案不附）。
 
+**方法一：安裝檔**
+
+到 [Releases](https://github.com/bowwowxx/miao-mi/releases) 下載 `MiaoMi-版本.pkg`，雙擊安裝。安裝檔沒有經過 Apple 公證，第一次會被擋下：
+到「系統設定 → 隱私權與安全性」按「仍要打開」。更新時下載新版再裝一次。
+
+**方法二：自己編譯**
+
 ```bash
 xcode-select --install     # 沒裝過開發工具才需要
 git clone https://github.com/bowwowxx/miao-mi.git
@@ -36,11 +43,13 @@ cd miao-mi
 ./miaomi.sh                # 編譯並安裝，會要求輸入 Mac 密碼
 ```
 
+裝好之後：
+
 1. 登出再登入
 2. 系統設定 → 鍵盤 → 輸入方式 → ＋ → 繁體中文 → 喵米
 3. 切換到喵米，依畫面匯入 `liu.cin`（之後可從選單的「偏好設定⋯」匯入）
 
-更新：`git pull && ./miaomi.sh`　移除：`./miaomi.sh uninstall`
+自己編譯的更新方式：`git pull && ./miaomi.sh`　移除：`./miaomi.sh uninstall`
 
 ### 使用 AI 功能（選用）
 
