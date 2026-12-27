@@ -84,5 +84,3 @@ cd miao-mi
 | 字頻（只用於排列反查與同音字結果） | 萌典 | CC0 |
 
 嘸蝦米字表有其著作權，本專案不附，也不可加入 repo。
-
-本專案與 [Claude](https://claude.com/claude-code) 協作開發，貓娘由使用者以 Muse 繪製。
