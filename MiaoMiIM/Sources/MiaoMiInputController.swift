@@ -88,6 +88,9 @@ class MiaoMiInputController: IMKInputController {
         }
     }()
 
+    /// 有選取文字，且 `,` 或 `,,` 指令尚未寫進文件
+    private var selectionKept = false
+
     private var panel: CandidatePanel { CandidatePanel.shared }
 
     // MARK: - Key Handling
@@ -301,7 +304,9 @@ class MiaoMiInputController: IMKInputController {
             return
         }
         if let client = sender as? (NSObjectProtocol & IMKTextInput) {
-            if engine.isZhuyinMode {
+            if selectionKept {
+                engine.handleEscape()   // 文件裡沒有組字內容，不可清除
+            } else if engine.isZhuyinMode {
                 engine.exitZhuyinMode()
                 client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                                      replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
@@ -827,6 +832,13 @@ extension MiaoMiInputController: InputEngineDelegate {
 
     func engineDidUpdateComposing(_ text: String) {
         guard let client = engineClient else { return }
+        if !selectionKept, text == ",", client.selectedRange().location != NSNotFound,
+           client.selectedRange().length > 0 { selectionKept = true }
+        if selectionKept {
+            selectionKept = InputEngine.keepsSelection(text)
+            if text.hasPrefix(",,") { showCodeHintToast(text.uppercased(), duration: 1.5) }
+            if selectionKept || text.isEmpty { return }
+        }
         let attrs: [NSAttributedString.Key: Any] = [
             .underlineStyle: NSUnderlineStyle.single.rawValue,
             .foregroundColor: NSColor.textColor
@@ -872,6 +884,8 @@ extension MiaoMiInputController: InputEngineDelegate {
 
     func engineDidClearComposing() {
         guard let client = engineClient else { return }
+        // 沒有組字內容可清；此時送出空的組字會刪掉選取的文字
+        if selectionKept { selectionKept = false; panel.hide(); return }
         client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         panel.hide()
@@ -890,6 +904,14 @@ extension MiaoMiInputController: InputEngineDelegate {
         let sel = client.selectedRange()
         if sel.location != NSNotFound && sel.location > 0 {
             client.insertText("", replacementRange: NSRange(location: sel.location - 1, length: 1))
+        }
+    }
+
+    func engineDidRequestRewrite() {
+        // 只送訊號，不碰文字；會等回應，不能佔用按鍵路徑
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard !HelperLink.send(path: HelperLink.socketPath) else { return }
+            DispatchQueue.main.async { self?.showModeToast("喵米小幫手沒有開啟") }
         }
     }
 

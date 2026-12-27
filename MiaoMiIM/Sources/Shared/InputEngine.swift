@@ -12,6 +12,8 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidShowCodeHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidPasteText(_ text: String)
+    /// ,,AI：改寫目前選取的文字
+    func engineDidRequestRewrite()
 }
 
 final class InputEngine {
@@ -458,6 +460,11 @@ final class InputEngine {
 
     // MARK: - ,, Command
 
+    /// 組字會取代選取的文字。有選取時，`,` 與 `,,` 指令打到一半不可寫進文件，`,,AI` 才拿得到選取內容
+    static func keepsSelection(_ composing: String) -> Bool {
+        composing == "," || composing.hasPrefix(",,")
+    }
+
     private func _dispatchCommaCommand() {
         let cmd = _commaCommandBuffer.lowercased()
         _isInCommaCommand = false; _commaCommandBuffer = ""
@@ -466,6 +473,7 @@ final class InputEngine {
         let modeMap: [String: InputMode] = [
             "t": .t, "s": .s, "ts": .ts, "st": .st
         ]
+        if cmd == "ai" { delegate?.engineDidRequestRewrite(); return }
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
         if cmd == "pin" {
             _isZhuyinMode = false; _clearZhuyinSlots()
@@ -526,6 +534,7 @@ final class InputEngine {
             • ,,ZH 注音查碼  ,,TO 同音字
             • ,,RL 重載字表
             • ,,PIN 固定同碼字排序  ,,UNPINx 解除
+            • ,,AI 改寫選取的文字（需開啟喵米小幫手）
             • ,,C 顯示目前模式
             • ,,H 顯示本說明
 
