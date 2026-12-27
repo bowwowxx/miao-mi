@@ -25,23 +25,42 @@ macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零第三方依賴。衍�
 
 圖中文字與字碼僅為示意。
 
-## 需求
-
-- Apple Silicon，macOS 14 以上
-- Xcode 或 Command Line Tools
-- 自備合法取得的嘸蝦米字表 `liu.cin`（UTF-8）。本專案不附字表。
-
 ## 安裝
 
+需要 Apple Silicon、macOS 14 以上，以及自備合法取得的嘸蝦米字表 `liu.cin`（UTF-8，本專案不附）。
+
 ```bash
-./miaomi.sh            # 編譯 + 安裝（需要管理員密碼）
+xcode-select --install     # 沒裝過開發工具才需要
+git clone https://github.com/bowwowxx/miao-mi.git
+cd miao-mi
+./miaomi.sh                # 編譯並安裝，會要求輸入 Mac 密碼
 ```
 
-登出再登入，到「系統設定 → 鍵盤 → 輸入方式 → ＋ → 繁體中文 → 喵米」加入。首次切換時會引導匯入字表，
-之後也可從輸入法選單的「偏好設定⋯」匯入。
+1. 登出再登入
+2. 系統設定 → 鍵盤 → 輸入方式 → ＋ → 繁體中文 → 喵米
+3. 切換到喵米，依畫面匯入 `liu.cin`（之後可從選單的「偏好設定⋯」匯入）
 
-中文模式下打 `,,H` 可以看所有指令。`,,AI`、`,,CM` 要先安裝並登入 `claude` 或 `codex`（或填自架模型的位址），
-並允許「喵米小幫手」使用「輔助使用」。使用 Claude 或 Codex 時，選取或輸入的文字會送到雲端。
+更新：`git pull && ./miaomi.sh`　移除：`./miaomi.sh uninstall`
+
+### 使用 AI 功能（選用）
+
+1. 安裝並登入 `claude` 或 `codex` 指令，或準備 OpenAI 相容的自架模型
+2. 執行 `open ~/Applications/MiaoMiHelper.app`，選擇 AI 來源
+3. 系統設定 → 隱私權與安全性 → 輔助使用，允許「喵米小幫手」
+
+使用 Claude 或 Codex 時，選取或輸入的文字會送到雲端。
+
+## 常用指令
+
+中文模式下輸入，按空白或 Enter 執行。
+
+| 指令 | 作用 |
+|---|---|
+| `,,AI` | 改寫選取的文字：Enter 替換，Esc 取消 |
+| `,,CM` | 用中文寫 commit 說明，轉成英文：`⌘↩` 貼上整行指令，`↩` 只貼說明 |
+| `,,PIN`／`,,UNPIN`＋碼 | 固定／解除同碼字的排序 |
+| `,,ZH`／`,,TO` | 注音查碼／同音字 |
+| `,,H` | 顯示所有指令 |
 
 ## 來源與授權
 
