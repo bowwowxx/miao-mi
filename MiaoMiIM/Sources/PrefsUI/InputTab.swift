@@ -12,7 +12,6 @@ private let inputOptions: [InputOption] = {
     opts += [
     .init(id: "autoCommit",           label: "自動送字",  icon: "arrow.right.circle",    desc: "滿碼自動送出"),
     .init(id: "showCodeHint",         label: "拆碼提示",  icon: "eye",                   desc: "送字後顯示碼"),
-    .init(id: "zhuyinReverseLookup",  label: "注音反查",  icon: "character.phonetic",    desc: "'; 切換"),
     .init(id: "homophoneMultiReading",label: "同音多讀",  icon: "speaker.wave.2",        desc: "含罕見讀音"),
     .init(id: "fuzzyMatch",           label: "模糊匹配",  icon: "magnifyingglass",       desc: "鄰鍵容錯"),
     .init(id: "punctuationPairing",   label: "標點配對",  icon: "quote.opening",         desc: "「→「」自動配對"),
@@ -102,7 +101,7 @@ struct InputTab: View {
                 // ── 固定排序 ──
                 SectionDivider()
                 Label("固定同碼字排序", systemImage: "pin.fill").font(Typo.h2)
-                Text("指定某碼的候選字固定順序，不受學習排序影響。")
+                Text("指定某碼的候選字固定順序。")
                     .font(Typo.hint).foregroundStyle(.secondary)
                 PinnedOrderSection()
 
@@ -167,7 +166,6 @@ struct InputTab: View {
         switch key {
         case "autoCommit":            return $store.autoCommit
         case "showCodeHint":          return $store.showCodeHint
-        case "zhuyinReverseLookup":   return $store.zhuyinReverseLookup
         case "homophoneMultiReading": return $store.homophoneMultiReading
         case "fuzzyMatch":            return $store.fuzzyMatch
         case "punctuationPairing":    return $store.punctuationPairing

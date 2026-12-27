@@ -115,7 +115,10 @@ enum CINCompiler {
         let skData = (selkeys.data(using: .ascii) ?? Data()).prefix(10)
         buf[8] = UInt8(skData.count)
         buf.replaceSubrange(9..<(9 + skData.count), with: skData)
-        let cnData = Data(cname.utf8).prefix(64)
+        // 欄位只有 64 bytes，過長時退到字元邊界
+        var name = cname
+        while name.utf8.count > 64 { name.removeLast() }
+        let cnData = Data(name.utf8)
         buf.writeU16(20, UInt16(cnData.count))
         buf.replaceSubrange(22..<(22 + cnData.count), with: cnData)
         buf.writeU32(96, UInt32(codesOff))

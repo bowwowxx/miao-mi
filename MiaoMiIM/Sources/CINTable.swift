@@ -329,7 +329,12 @@ final class CINTable {
     func validNextKeys(after prefix: String) -> Set<Character> { current.validNextKeys(after: prefix) }
     func wildcardLookup(_ pattern: String) -> [String] { current.wildcardLookup(pattern) }
     func reverseLookup(_ char: String) -> [String] { reverseTable[char] ?? [] }
-    func convert(_ char: String, map: [String: String]) -> String { map[char] ?? char }
+    /// 單字直接查表；多字詞逐字轉換
+    func convert(_ text: String, map: [String: String]) -> String {
+        if let hit = map[text] { return hit }
+        guard text.count > 1 else { return text }
+        return text.map { map[String($0)] ?? String($0) }.joined()
+    }
 }
 
 // MARK: - Snapshot readers (pure — 只讀不可變快照，可在任意執行緒呼叫)

@@ -74,12 +74,6 @@ struct MiaoMiPrefs {
         set { defaults.set(newValue, forKey: "showCodeHint") }
     }
 
-    /// Zhuyin reverse lookup mode (type zhuyin → see Boshiamy code)
-    static var zhuyinReverseLookup: Bool {
-        get { defaults.object(forKey: "zhuyinReverseLookup") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "zhuyinReverseLookup") }
-    }
-
     // MARK: - Mode toast
 
     /// Toast font size

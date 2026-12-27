@@ -1,6 +1,7 @@
 import Foundation
 
 /// Writes timestamped debug logs to AppConstants.sharedDir/debug.log
+/// ⚠️ 訊息不可含有使用者打的字、字碼或注音（鐵律 R4），只記數量與狀態。
 enum DebugLog {
     private static var logPath: String { AppConstants.sharedDir + "/debug.log" }
     private static let maxSize = 512 * 1024  // 512 KB

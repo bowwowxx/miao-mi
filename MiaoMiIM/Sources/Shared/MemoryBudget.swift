@@ -8,14 +8,9 @@ enum MemoryBudget {
 
     static let cinTable: Int = 10       // table dict + trie + cache parse
     static let pinnedStore: Int = 2     // SQLite + prepared statements
-    static let bigramBin: Int = 1       // mmap bigram.bin
-    static let phrasesBin: Int = 1      // mmap phrases.bin
-    static let trigramBin: Int = 2      // mmap trigram.bin
-    static let nerBin: Int = 1          // mmap ner_phrases.bin
     static let zhuyinLookup: Int = 4    // 4 JSON dicts + boostDB (lazy)
     static let reverseTable: Int = 4    // CINTable reverse lookup (lazy)
     static let uiOverhead: Int = 3      // CandidateBar, KeyboardView, haptics
-    // subtotal = 28MB, leaving 12MB headroom
 
     // MARK: - Runtime check
 

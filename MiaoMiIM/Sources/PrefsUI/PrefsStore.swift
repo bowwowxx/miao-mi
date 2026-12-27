@@ -65,10 +65,6 @@ import Foundation
         get { access(keyPath: \.showCodeHint); return ud.object(forKey: "showCodeHint") as? Bool ?? false }
         set { withMutation(keyPath: \.showCodeHint) { ud.set(newValue, forKey: "showCodeHint") }; postChange() }
     }
-    var zhuyinReverseLookup: Bool {
-        get { access(keyPath: \.zhuyinReverseLookup); return ud.object(forKey: "zhuyinReverseLookup") as? Bool ?? true }
-        set { withMutation(keyPath: \.zhuyinReverseLookup) { ud.set(newValue, forKey: "zhuyinReverseLookup") }; postChange() }
-    }
     var homophoneMultiReading: Bool {
         get { access(keyPath: \.homophoneMultiReading); return ud.object(forKey: "homophoneMultiReading") as? Bool ?? false }
         set { withMutation(keyPath: \.homophoneMultiReading) { ud.set(newValue, forKey: "homophoneMultiReading") }; postChange() }
