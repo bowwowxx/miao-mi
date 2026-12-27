@@ -1,7 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// 先用「輔助使用」讀取選取的文字，拿不到才模擬 ⌘C；替換一律模擬 ⌘V，原 app 的復原（⌘Z）才有效。
+/// 以模擬 ⌘C 取得選取的文字，失敗才用「輔助使用」讀到的內容：Obsidian 即時預覽這類編輯器，
+/// 輔助使用可能只給畫面上的文字，⌘C 才有完整的 Markdown。替換一律模擬 ⌘V，原 app 的復原（⌘Z）才有效。
 final class SystemTextAccess: TextAccess {
     private let pasteboard = NSPasteboard.general
 
@@ -16,10 +17,12 @@ final class SystemTextAccess: TextAccess {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, pid != getpid() else {
             done(.failure(.noSelection)); return
         }
-        switch selectedText(of: pid) {
-        case .some(let text) where !text.isEmpty: done(.success(.init(pid: pid, text: text)))
-        case .some: done(.failure(.noSelection))
-        case .none: copySelection(pid, done)
+        // 確定沒有選取時不送 ⌘C，有些編輯器會因此複製整行
+        let visible = selectedText(of: pid)
+        guard visible != "" else { done(.failure(.noSelection)); return }
+        copySelection { copied in
+            guard let text = copied ?? visible else { done(.failure(.noSelection)); return }
+            done(.success(.init(pid: pid, text: text)))
         }
     }
 
@@ -44,16 +47,16 @@ final class SystemTextAccess: TextAccess {
         return ""
     }
 
-    private func copySelection(_ pid: pid_t, _ done: @escaping (Result<TextSelection, TextAccessError>) -> Void) {
+    private func copySelection(_ done: @escaping (String?) -> Void) {
         let snapshot = ClipboardSnapshot(pasteboard), before = pasteboard.changeCount
         press(kVK_ANSI_C)
         func poll(_ left: Int) {
             if pasteboard.changeCount != before {
                 let text = pasteboard.string(forType: .string) ?? ""
                 snapshot.restore(to: pasteboard)
-                done(text.isEmpty ? .failure(.noSelection) : .success(.init(pid: pid, text: text)))
+                done(text.isEmpty ? nil : text)
             } else if left == 0 {
-                done(.failure(.noSelection))
+                done(nil)
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { poll(left - 1) }
             }

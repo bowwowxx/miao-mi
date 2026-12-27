@@ -4,6 +4,14 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
+## [0.4.1]
+
+### 變更
+- AI 改寫會保留 Markdown 格式，程式碼、路徑與網址不改。
+
+### 修正
+- 在 Obsidian 即時預覽等編輯器改寫時，可能遺失 Markdown 符號。
+
 ## [0.4.0]
 
 ### 新增
