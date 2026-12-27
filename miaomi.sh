@@ -44,7 +44,7 @@ build_im() {
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VER}" "$IM_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.${STAMP}.${HASH}" "$IM_APP/Contents/Info.plist"
 
-    for f in icon.icns menu_icon.pdf \
+    for f in icon.icns \
              zhuyin_data.json t2s.json s2t.json char_freq.json \
              miaomi_capture.sh commands-example.json; do
         [ -f "$IM_RES/$f" ] && cp "$IM_RES/$f" "$IM_APP/Contents/Resources/"

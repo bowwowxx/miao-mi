@@ -9,7 +9,7 @@
 ### 變更
 - 改名為喵米（MiaoMi），使用獨立的 bundle id 與使用者資料夾，可與 OhMyBias 並存。
 - 只支援 Apple Silicon（arm64），以 `./miaomi.sh` 編譯安裝。
-- 選單與 app 圖示換成橘色貓耳鍵帽（由 `tools/gen_icons.swift` 產生）。
+- 選單與 app 圖示換成橘色貓耳「喵」（由 `tools/gen_icons.swift` 產生）。
 
 ### 移除
 - 速成、慢打、日文模式與拼音反查。

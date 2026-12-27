@@ -41,7 +41,7 @@
     <string>com.apple.keylayout.ABC</string>
     <key>tsInputMethodIconFileKey</key>
     <string>icon.icns</string>
-    <!-- macOS 26 起選單圖示走 input mode 的 icon key。單色或彩色的向量 PDF 都會被當成模板轉成單色，
+    <!-- macOS 26 起選單圖示走 input mode 的 icon key。向量 PDF 不論顏色都會被當成模板轉成單色，
          要保留顏色必須用點陣圖（icns）。比照 Squirrel／Apple 內建輸入法宣告單一 mode。 -->
     <key>ComponentInputModeDict</key>
     <dict>
