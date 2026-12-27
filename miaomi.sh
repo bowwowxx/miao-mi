@@ -25,6 +25,7 @@ IM_BUNDLE_ID="tips.bowwow.inputmethod.miaomi"
 HELPER_SRC="$ROOT/MiaoMiHelper"
 HELPER_APP="$HELPER_SRC/build/MiaoMiHelper.app"
 HELPER_DIR="$HOME/Applications"
+HELPER_BUNDLE_ID="tips.bowwow.miaomi.helper"
 [ "$(uname -m)" = "arm64" ] || err "喵米只支援 Apple Silicon（arm64），目前是 $(uname -m)"
 
 check_xcode() {
@@ -123,6 +124,14 @@ do_install() {
     mkdir -p "$HELPER_DIR"
     rm -rf "$HELPER_DIR/MiaoMiHelper.app"
     cp -R "$HELPER_APP" "$HELPER_DIR/"
+    # 臨時簽章的授權綁定程式雜湊，重編後就失效，系統設定卻仍顯示已開啟。
+    # 清掉舊授權，小幫手啟動時才會重新引導；用憑證簽章的授權仍有效，不清。
+    local reauth=""
+    if codesign -dv "$HELPER_DIR/MiaoMiHelper.app" 2>&1 | grep -q '^Signature=adhoc'; then
+        reauth=1
+        tccutil reset Accessibility "$HELPER_BUNDLE_ID" >/dev/null 2>&1 \
+            || warn "無法清除舊的「輔助使用」授權，請在系統設定手動移除喵米小幫手"
+    fi
     open "$HELPER_DIR/MiaoMiHelper.app"
     ok "喵米小幫手已安裝到 $HELPER_DIR"
 
@@ -140,6 +149,9 @@ do_install() {
         warn "系統未自動啟動，請登出再登入"
     fi
     [ -f "$USER_DIR/liu.cin" ] || [ -f "$USER_DIR/liu.bin" ] || warn "首次切換到喵米時會引導匯入 liu.cin 字表"
+    if [ -n "$reauth" ]; then
+        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「輔助使用」打開喵米小幫手，否則 ,,AI 與 ,,CM 不能用"
+    fi
 }
 
 do_uninstall() {
