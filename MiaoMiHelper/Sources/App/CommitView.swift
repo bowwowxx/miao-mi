@@ -43,7 +43,7 @@ struct CommitView: View {
                 switch flow.state {
                 case .result:
                     Button("貼上指令 ⌘↩") { flow.accept(wholeCommand: true) }.keyboardShortcut(.return, modifiers: .command)
-                    Button("貼上說明 ↩") { flow.accept(wholeCommand: false) }.keyboardShortcut(.defaultAction)
+                    Button("貼上 ↩") { flow.accept(wholeCommand: false) }.keyboardShortcut(.defaultAction)
                 case .failed:
                     Button("重試") { flow.submit() }.keyboardShortcut(.defaultAction)
                 default:
