@@ -13,5 +13,7 @@ __pycache__/
 *.cin
 liu*.bin
 
-# AI agent 接手文件只留在本機
-docs/PROGRESS.md
+# AI agent 用的文件只留在本機
+/CLAUDE.md
+/TODO.md
+/docs/*.md
