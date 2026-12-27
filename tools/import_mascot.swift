@@ -1,7 +1,8 @@
 import AppKit
 
 // 把 1024px 白底的貓娘原圖去背、對齊、縮成 256px
-// 用法：swift tools/import_mascot.swift <原圖資料夾> <輸出資料夾> [透明參考圖資料夾]
+// 用法：swift tools/import_mascot.swift design/mascot MiaoMiIM/Resources/mascot
+// 換圖時要一併調整下面的 faceX 與 pockets
 let n = 1024, args = CommandLine.arguments
 let space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedLast.rawValue
 func load(_ path: String) -> [UInt8] {
@@ -15,6 +16,9 @@ func neighbours(_ p: Int) -> [Int] {
     let x = p % n, y = p / n
     return [x > 0 ? p - 1 : -1, x < n - 1 ? p + 1 : -1, y > 0 ? p - n : -1, y < n - 1 ? p + n : -1].filter { $0 >= 0 }
 }
+// 被頭髮包住、從外圍填不到的白底，各取其中一點
+let pockets = ["combo": [(194, 419), (889, 421)], "typing": [(331, 755)],
+               "sleep": [(96, 632), (148, 711), (748, 265)]]
 // 各圖臉部中心的 x，對齊到待機圖
 let faceX = ["idle": 486, "typing": 475, "combo": 495, "sleep": 453]
 try! FileManager.default.createDirectory(atPath: args[2], withIntermediateDirectories: true)
@@ -31,15 +35,7 @@ for (name, fx) in faceX.sorted(by: { $0.key < $1.key }) {
         return done
     }
     _ = fill((0..<n).flatMap { [$0, (n - 1) * n + $0, $0 * n, $0 * n + n - 1] }, 235)
-    // 被線條包住的白底：參考圖在同一塊幾乎都透明才算背景
-    if args.count > 3 {
-        let ref = load("\(args[3])/\(name).png")
-        for p in 0..<n * n where !bg[p] && low(p) > 247 && ref[p * 4 + 3] == 0 {
-            let blob = fill([p], 235)
-            let clear = blob.filter { ref[$0 * 4 + 3] == 0 }.count
-            if clear * 10 < blob.count * 8 { blob.forEach { bg[$0] = false } } else if blob.count > 30 { print(name, "內部白底", p % n, p / n, blob.count, "px") }
-        }
-    }
+    _ = fill((pockets[name] ?? []).map { $0.1 * n + $0.0 }, 235)
     // 交界 3px 內依亮度還原半透明，去掉白邊
     var dist = bg.map { $0 ? 0 : 9 }, ring = (0..<n * n).filter { bg[$0] }
     for d in 1...3 { var next: [Int] = []; for p in ring { for q in neighbours(p) where dist[q] == 9 { dist[q] = d; next.append(q) } }; ring = next }
