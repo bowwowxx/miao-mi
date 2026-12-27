@@ -60,6 +60,16 @@ final class CandidateMascot {
         }
     }
 
+    /// 送字（空白、數字選字）也算一次按鍵，但不會讓貓娘出現
+    func committed() {
+        let gen = generation
+        DispatchQueue.main.async { [self] in
+            guard gen == generation, shown else { return }
+            mood.press(at: Date())
+            refresh()
+        }
+    }
+
     /// 選字窗被拖曳或重新定位
     func reposition(beside panel: CandidatePanel) {
         guard panelOpen, let screen = panel.effectiveScreen else { return }

@@ -846,6 +846,7 @@ extension MiaoMiInputController: InputEngineDelegate {
     }
 
     func engineDidCommit(_ text: String) {
+        CandidateMascot.shared.committed()
         guard let client = engineClient else { return }
         let range = client.markedRange()
         let output = text.replacingOccurrences(of: "\\n", with: "\n")

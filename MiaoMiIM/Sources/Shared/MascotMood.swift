@@ -8,13 +8,16 @@ struct MascotMood {
     static let idleAfter: TimeInterval = 1.5
     static let sleepAfter: TimeInterval = 8
     static let comboWindow: TimeInterval = 2.5
-    static let comboCount = 8
+    static let comboCount = 6
+    /// 一次按鍵可能同時送字又更新候選，間隔這麼短只算一次
+    static let sameKey: TimeInterval = 0.01
 
     /// 連打判定範圍內的按鍵時間，最後一個是最近一次
     private var presses: [Date] = []
 
     mutating func press(at t: Date) {
-        presses.removeAll { t.timeIntervalSince($0) > Self.comboWindow }
+        if let last = presses.last, t.timeIntervalSince(last) < Self.sameKey { return }
+        presses.removeAll { t.timeIntervalSince($0) >= Self.comboWindow }
         presses.append(t)
     }
 

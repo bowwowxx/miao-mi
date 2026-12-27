@@ -19,11 +19,13 @@ func testMascotFaces() {
 
 func testMascotCombo() {
     var m = MascotMood()
-    for i in 0..<7 { m.press(at: t0 + Double(i) * 0.2) }
-    checkEqual(m.face(at: t0 + 1.2), .typing, "七次還不是連打")
-    m.press(at: t0 + 1.4)
-    checkEqual(m.face(at: t0 + 1.4), .combo, "八次是連打")
-    checkEqual(m.face(at: t0 + 2.9), .idle, "連打後停手也變待機")
+    for i in 0..<5 { m.press(at: t0 + Double(i) * 0.2) }
+    checkEqual(m.face(at: t0 + 0.8), .typing, "五次還不是連打")
+    m.press(at: t0 + 0.801)
+    checkEqual(m.face(at: t0 + 0.81), .typing, "同一次按鍵引發的兩個更新只算一次")
+    m.press(at: t0 + 1)
+    checkEqual(m.face(at: t0 + 1), .combo, "六次是連打")
+    checkEqual(m.face(at: t0 + 2.5), .idle, "連打後停手也變待機")
     m.press(at: t0 + 5)
     checkEqual(m.face(at: t0 + 5), .typing, "隔太久重新計算")
     var slow = MascotMood()
