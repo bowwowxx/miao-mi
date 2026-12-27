@@ -101,6 +101,7 @@ class MiaoMiInputController: IMKInputController {
         guard let client = sender as? (NSObjectProtocol & IMKTextInput) else { return false }
         if IsSecureEventInputEnabled() {
             if !engine.composing.isEmpty { engine.handleEscape() }
+            _ = engine.consumePendingSpace()
             panel.hide()
             return false
         }
@@ -287,6 +288,7 @@ class MiaoMiInputController: IMKInputController {
     }
 
     override func deactivateServer(_ sender: Any!) {
+        _ = engine.consumePendingSpace()   // 旗標不帶到下一次啟用
         newEngineLastShiftDown = 0
         newEngineShiftUsed = false
         guard Self.activeSession === self else {
@@ -513,6 +515,12 @@ extension MiaoMiInputController {
 
         let keyCode = event.keyCode
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        // 自動送字後緊接的空白吃掉一次；任何 keyDown 都會清除旗標，之後的空白不受影響
+        if engine.consumePendingSpace(), keyCode == 49, engine.composing.isEmpty,
+           flags.isDisjoint(with: [.command, .control, .option, .shift]) {
+            return true
+        }
 
         // 使用者自訂的中／英切換快速鍵 — 正常情況全域 hot key 已在 app 之前攔下、這裡不會看到；
         // 這是 hot key 註冊失敗（被別的 app 佔走）時的備援。放在最前面，任何模式都吃得到。

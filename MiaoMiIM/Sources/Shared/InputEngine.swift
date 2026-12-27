@@ -115,6 +115,7 @@ final class InputEngine {
     // MARK: - Public API (called by KeyboardViewController)
 
     func handleLetter(_ char: String) { sync {
+        _eatNextSpace = false
         _snapComposing = _composing; _snapCandidates = _currentCandidates; _snapIsWildcard = _isWildcard
 
         // Pin mode: letters build the code to pin
@@ -169,9 +170,14 @@ final class InputEngine {
         _notifyComposing(); _notifyCandidates()
     } }
 
+    /// 自動送字後緊接的空白要吃掉一次。取用即清除；回傳 true 表示這次的空白該吃掉。
+    func consumePendingSpace() -> Bool { sync {
+        defer { _eatNextSpace = false }
+        return _eatNextSpace
+    } }
+
     func handleSpace() { sync {
         if _composing.isEmpty { return }
-        if _eatNextSpace { _eatNextSpace = false; return }
         // Pin mode: space confirms the pinned order
         if _isPinMode {
             if !_pinCode.isEmpty && !_pinPicked.isEmpty {
