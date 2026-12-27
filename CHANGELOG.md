@@ -4,6 +4,11 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
+## [0.5.1]
+
+### 變更
+- `,,CM` 的按鈕改為「貼上指令 ⌘↩」與「貼上說明 ↩」。
+
 ## [0.5.0]
 
 ### 新增
