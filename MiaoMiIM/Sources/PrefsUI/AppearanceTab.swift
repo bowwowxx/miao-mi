@@ -10,6 +10,7 @@ private struct ToggleOption: Identifiable {
 
 private let toastOptions: [ToggleOption] = [
     .init(id: "showActivateToast", label: "切入提示", icon: "bubble.middle.top", desc: "切換時顯示模式"),
+    .init(id: "showMascot",        label: "貓娘",     icon: "cat",              desc: "選字窗旁的小圖"),
     .init(id: "highContrast",      label: "高對比",   icon: "bold",             desc: "候選字加粗+陰影"),
     .init(id: "debugMode",         label: "Debug",   icon: "ladybug",           desc: "記錄操作日誌"),
 ]
@@ -163,6 +164,7 @@ struct AppearanceTab: View {
     private func binding(for key: String) -> Binding<Bool> {
         switch key {
         case "showActivateToast": return $store.showActivateToast
+        case "showMascot":        return $store.showMascot
         case "highContrast":      return $store.highContrast
         case "debugMode":         return $store.debugMode
         default:                  return .constant(false)

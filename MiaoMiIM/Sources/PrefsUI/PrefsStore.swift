@@ -53,6 +53,14 @@ import Foundation
         get { access(keyPath: \.debugMode); return ud.object(forKey: "debugMode") as? Bool ?? false }
         set { withMutation(keyPath: \.debugMode) { ud.set(newValue, forKey: "debugMode") }; postChange() }
     }
+    var showMascot: Bool {
+        get { access(keyPath: \.showMascot); return ud.object(forKey: "showMascot") as? Bool ?? true }
+        set {
+            withMutation(keyPath: \.showMascot) { ud.set(newValue, forKey: "showMascot") }
+            if !newValue { CandidateMascot.shared.dismiss() }
+            postChange()
+        }
+    }
     var highContrast: Bool {
         get { access(keyPath: \.highContrast); return ud.object(forKey: "highContrast") as? Bool ?? false }
         set { withMutation(keyPath: \.highContrast) { ud.set(newValue, forKey: "highContrast") }; postChange() }
