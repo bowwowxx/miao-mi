@@ -12,8 +12,9 @@ struct WelcomeView: View {
                     title: "匯入字表",
                     lines: [
                         "首次使用需要匯入嘸蝦米字表（liu.cin）。",
-                        "切換到喵米時會自動引導匯入。",
-                    ]
+                        "請點下方按鈕選擇你的 liu.cin 檔案。",
+                    ],
+                    showsImport: true
                 ).tag(0)
 
                 welcomePage(
@@ -79,7 +80,8 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder
-    private func welcomePage(icon: String, title: String, lines: [String]) -> some View {
+    private func welcomePage(icon: String, title: String, lines: [String],
+                             showsImport: Bool = false) -> some View {
         VStack(spacing: 16) {
             Image(systemName: icon)
                 .font(.system(size: 40))
@@ -92,6 +94,13 @@ struct WelcomeView: View {
                 }
             }
             .frame(maxWidth: 340)
+            if showsImport {
+                Button {
+                    MiaoMiInputController.importTable(attachedTo: NSApp.keyWindow)
+                } label: {
+                    Label("匯入字表⋯", systemImage: "folder.badge.plus")
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
