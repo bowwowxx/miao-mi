@@ -22,6 +22,9 @@ IM_APP="$IM_BUILD/MiaoMiIM.app"
 INSTALL_DIR="/Library/Input Methods"
 USER_DIR="$HOME/Library/Application Support/MiaoMi"
 IM_BUNDLE_ID="tips.bowwow.inputmethod.miaomi"
+HELPER_SRC="$ROOT/MiaoMiHelper"
+HELPER_APP="$HELPER_SRC/build/MiaoMiHelper.app"
+HELPER_DIR="$HOME/Applications"
 [ "$(uname -m)" = "arm64" ] || err "喵米只支援 Apple Silicon（arm64），目前是 $(uname -m)"
 
 check_xcode() {
@@ -70,7 +73,38 @@ build_im() {
     ok "MiaoMiIM.app (arm64, build $STAMP.$HASH, $(du -sh "$IM_APP" | cut -f1))"
 }
 
+# 小幫手：連網、預覽與「輔助使用」權限都在這裡，不在輸入法
+build_helper() {
+    rm -rf "$HELPER_SRC/build"
+    mkdir -p "$HELPER_APP/Contents/MacOS" "$HELPER_APP/Contents/Resources"
+    cp "$HELPER_SRC/Resources/Info.plist" "$HELPER_APP/Contents/Info.plist"
+    cp "$IM_RES/icon.icns" "$HELPER_APP/Contents/Resources/"
+    local VER; VER=$(grep -m1 '^## \[' "$ROOT/CHANGELOG.md" | sed 's/.*\[\(.*\)\].*/\1/')
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VER}" "$HELPER_APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.$(date +%Y%m%d.%H%M)" "$HELPER_APP/Contents/Info.plist"
+    xcrun --sdk macosx swiftc -module-name MiaoMiHelper -parse-as-library \
+        -target arm64-apple-macos14.0 \
+        -sdk "$(xcrun --sdk macosx --show-sdk-path)" -O \
+        -o "$HELPER_APP/Contents/MacOS/MiaoMiHelper" \
+        "$IM_SRC/Shared/Constants.swift" "$IM_SRC/Shared/HelperLink.swift" \
+        $(find "$HELPER_SRC/Sources" -name "*.swift" | sort)
+    # 固定憑證簽章，重編後才不必重新授權「輔助使用」；沒有憑證的電腦退回臨時簽章
+    if ! codesign --force --sign "Apple Development" "$HELPER_APP" 2>/dev/null; then
+        warn "沒有 Apple Development 憑證，小幫手改用臨時簽章，每次重裝都要重新授權「輔助使用」"
+        codesign --force --sign - "$HELPER_APP"
+    fi
+    codesign --verify --strict "$HELPER_APP" || err "小幫手簽章驗證失敗"
+    ok "MiaoMiHelper.app（小幫手）"
+}
+
+build_all() {
+    build_helper & local helper=$!
+    build_im
+    wait $helper || err "小幫手編譯失敗"
+}
+
 do_install() {
+    [ -d "$HELPER_APP" ] || err "請先執行 ./miaomi.sh build"
     [ -d "$IM_APP" ] || err "請先執行 ./miaomi.sh build"
     # 裝到本機前先確認架構相符
     local built; built="$(lipo -archs "$IM_APP/Contents/MacOS/MiaoMiIM" 2>/dev/null || true)"
@@ -84,6 +118,13 @@ do_install() {
     # 輸入密碼時系統可能又把舊版叫起來，複製完要再關一次，否則會繼續跑舊程式
     killall MiaoMiIM 2>/dev/null || true; sleep 1
     ok "輸入法已安裝"
+
+    killall MiaoMiHelper 2>/dev/null && sleep 1
+    mkdir -p "$HELPER_DIR"
+    rm -rf "$HELPER_DIR/MiaoMiHelper.app"
+    cp -R "$HELPER_APP" "$HELPER_DIR/"
+    open "$HELPER_DIR/MiaoMiHelper.app"
+    ok "喵米小幫手已安裝到 $HELPER_DIR"
 
     printf "${C}> 重新啟動輸入法...${N}\n"
     if [ -x /System/Library/Frameworks/InputMethodKit.framework/Versions/A/Resources/imklaunchagent ]; then
@@ -106,6 +147,8 @@ do_uninstall() {
     [[ "$c" =~ ^[Yy]$ ]] || { echo "已取消。"; return; }
     killall MiaoMiIM 2>/dev/null || true; sleep 0.5
     sudo rm -rf "$INSTALL_DIR/MiaoMiIM.app"
+    killall MiaoMiHelper 2>/dev/null || true
+    rm -rf "$HELPER_DIR/MiaoMiHelper.app"
     defaults delete $IM_BUNDLE_ID 2>/dev/null || true
     printf "一併刪除使用者資料（字表、固定排序）？[y/N] "; read -r c
     [[ "$c" =~ ^[Yy]$ ]] && rm -rf "$USER_DIR" && echo "已刪除 $USER_DIR"
@@ -114,9 +157,9 @@ do_uninstall() {
 
 check_xcode
 case "${1:-}" in
-    build)     build_im;;
+    build)     build_all;;
     install)   do_install;;
     uninstall) do_uninstall;;
-    "")        build_im; do_install;;
+    "")        build_all; do_install;;
     *)         echo "用法: $0 [build|install|uninstall]"; exit 1;;
 esac

@@ -4,6 +4,15 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
+## [0.4.0]
+
+### 新增
+- `,,AI` 改寫：選取文字後打 `,,AI`，預覽確認後才替換。可用 Claude、Codex（各自的指令登入）或 OpenAI 相容的自架模型。
+- 喵米小幫手（`~/Applications/MiaoMiHelper.app`）：負責連線、預覽與替換文字。輸入法本身仍不連網。
+
+### 變更
+- 有選取文字時，打 `,` 與 `,,` 指令不會先蓋掉選取的內容。
+
 ## [0.3.1]
 
 ### 變更

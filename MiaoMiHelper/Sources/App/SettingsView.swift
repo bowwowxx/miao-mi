@@ -1,0 +1,66 @@
+import SwiftUI
+import Combine
+import ServiceManagement
+
+struct SettingsView: View {
+    let configPath: String
+    @State private var config = AIConfig()
+    @State private var broken = false
+    @State private var trusted = AXIsProcessTrusted()
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Form {
+            Section("權限") {
+                LabeledContent("輔助使用") {
+                    if trusted {
+                        Label("已開啟", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("前往開啟⋯") {
+                            _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+                        }
+                    }
+                }
+                Text("讀取與替換選取的文字時需要。").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("AI 來源") {
+                if broken {
+                    Text("ai.json 格式錯誤，請先修正。").foregroundStyle(.red)
+                } else {
+                    Picker("使用", selection: $config.source) {
+                        ForEach(AISource.allCases, id: \.self) { Text(config.name(of: $0)).tag($0) }
+                    }
+                    if config.source == .local {
+                        TextField("位址", text: $config.localURL, prompt: Text("http://主機:8888/v1"))
+                        TextField("模型", text: $config.localModel)
+                    } else {
+                        Text("選取的文字會送到 \(config.source == .claude ? "Anthropic" : "OpenAI")。需要先安裝並登入 \(config.source.rawValue) 指令。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button("在 Finder 顯示設定檔") {
+                    if !FileManager.default.fileExists(atPath: configPath) { try? config.save(path: configPath) }
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: configPath)])
+                }
+            }
+            Section {
+                Toggle("登入時自動啟動", isOn: $atLogin)
+                Button("結束小幫手") { NSApp.terminate(nil) }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440, height: 430)
+        .onAppear(perform: load)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in load() }
+        .onReceive(tick) { _ in trusted = AXIsProcessTrusted() }
+        .onChange(of: config) { if !broken { try? config.save(path: configPath) } }
+        .onChange(of: atLogin) {
+            try? atLogin ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        }
+    }
+
+    private func load() {
+        if let c = try? AIConfig.load(path: configPath) { config = c; broken = false } else { broken = true }
+    }
+}
