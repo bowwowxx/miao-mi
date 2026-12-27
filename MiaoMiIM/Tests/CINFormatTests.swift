@@ -102,11 +102,12 @@ func testCINBadBinRebuilds() {
     let rows = [("a", "好"), ("ab", "哈"), ("b", "你好")]
     let good = compiled(rows)
     var v1 = good; v1[112] = 0
+    var v2 = good; v2[112] = 2
     var magic = good; magic[0] = 0
     var sections = good; sections.replaceSubrange(100..<104, with: [0xFF, 0xFF, 0xFF, 0xFF])
     let bad: [(String, Data)] = [
         ("空檔", Data()), ("只有檔頭", good.prefix(128)), ("截斷 1 byte", good.dropLast()),
-        ("截斷一半", good.prefix(good.count / 2)), ("v1", v1), ("magic 錯誤", magic), ("區段錯誤", sections),
+        ("截斷一半", good.prefix(good.count / 2)), ("v1", v1), ("v2", v2), ("magic 錯誤", magic), ("區段錯誤", sections),
     ]
     for (name, data) in bad {
         withInstalledTable(cin: nil, bin: Data(data)) { t in
@@ -155,6 +156,7 @@ func testCINCorruptionNeverCrashes() {
         t.reload()
         _ = t.lookup("aaaa"); _ = t.reverseLookup("好"); _ = t.wildcardLookup("a*")
         _ = t.validNextKeys(after: "a"); _ = t.hasPrefix("zz"); _ = t.binCodes(); _ = t.distinctCharCount
+        for i in 0..<50 { _ = t.shorterCode(for: char(i), typed: code(i * 7)) }
     }
     try? FileManager.default.removeItem(atPath: path)
     check(true, "損毀內容不閃退")

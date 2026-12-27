@@ -18,6 +18,7 @@ final class CINTable {
         var valsOff = 0
         var stringsOff = 0
         var valueTableOff = 0
+        var shortestOff = 0
         var valuePoolOff = 0
         var valueCount = 0
         /// Text fallback + overlay (extras, emoji — small Dict)
@@ -186,13 +187,14 @@ final class CINTable {
               d.u32(112) == CINCompiler.formatVersion else { return }
         let entryCount = Int(d.u32(4)), valueCount = Int(d.u32(120))
         let codesOff = Int(d.u32(96)), valsOff = Int(d.u32(100)), stringsOff = Int(d.u32(104))
-        let valueTableOff = Int(d.u32(108)), valuePoolOff = Int(d.u32(116))
+        let valueTableOff = Int(d.u32(108)), valuePoolOff = Int(d.u32(116)), shortestOff = Int(d.u32(124))
         guard entryCount > 0, valueCount > 0,
               codesOff == CINCompiler.headerSize,
               valsOff == codesOff + entryCount * 6,
               stringsOff == valsOff + entryCount * 8,
               valueTableOff >= stringsOff,
-              valuePoolOff == valueTableOff + valueCount * 8,
+              shortestOff == valueTableOff + valueCount * 8,
+              valuePoolOff == shortestOff + valueCount * 4,
               valuePoolOff <= d.count else { return }
         // 最後一筆的結尾必須剛好是區段結尾，截斷的檔案在這裡就會被擋下
         let lastCode = codesOff + (entryCount - 1) * 6
@@ -205,6 +207,7 @@ final class CINTable {
         s.valsOff = valsOff
         s.stringsOff = stringsOff
         s.valueTableOff = valueTableOff
+        s.shortestOff = shortestOff
         s.valuePoolOff = valuePoolOff
         s.valueCount = valueCount
         let skLen = Int(d[8])
@@ -323,6 +326,8 @@ final class CINTable {
     func lookup(_ code: String) -> [String] { current.lookup(code) }
     /// 只查主字表（不含擴充表）— 設定頁用
     func binLookup(_ code: String) -> [String] { current.binLookup(code) }
+    /// 以 `typed` 打出 `text` 時，若主字表有更短的字碼就回傳它。最短碼在編譯時算好，這裡只做一次二分搜尋。
+    func shorterCode(for text: String, typed: String) -> String? { current.shorterCode(for: text, typed: typed) }
     /// 主字表的所有字碼（不含擴充表，否則使用者的快捷碼會被判定成與自己衝突）
     func binCodes() -> Set<String> { current.binCodes() }
     func hasPrefix(_ prefix: String) -> Bool { current.hasPrefix(prefix) }
@@ -469,6 +474,17 @@ fileprivate extension CINTable.Snapshot {
         let idx = binSearch(code.lowercased())
         guard idx >= 0, let d = binData else { return [] }
         return readChars(d, at: idx)
+    }
+
+    func shorterCode(for text: String, typed: String) -> String? {
+        let idx = binSearch(typed.lowercased())
+        guard idx >= 0, let d = binData else { return nil }
+        guard let pos = readChars(d, at: idx).firstIndex(where: { $0.utf8.elementsEqual(text.utf8) }) else { return nil }
+        let value = Int(d.u32(valsOff + idx * 8)) + pos
+        let shortest = Int(d.u32(shortestOff + value * 4))
+        guard shortest < entryCount else { return nil }
+        let code = readCode(d, at: shortest)
+        return !code.isEmpty && code.count < typed.count ? code : nil
     }
 
     func binCodes() -> Set<String> {

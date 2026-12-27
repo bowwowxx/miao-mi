@@ -9,7 +9,11 @@ import Foundation
 enum CINCompiler {
 
     /// `liu.bin` 格式版本（檔頭位移 112）；讀取端只接受同一版。
-    static let formatVersion: UInt32 = 2
+    static let formatVersion: UInt32 = 3
+    /// shortest 區段中「沒有合格字碼」的值
+    static let noShortest = UInt32.max
+    /// 排在這個位置以後的候選要翻頁，不列入最短碼
+    static let firstPageCount = 10
     static let headerSize = 128
 
     /// 把 `srcPath` 的 .cin 編成 .bin。先寫同資料夾的暫存檔再 rename 替換，
@@ -74,7 +78,25 @@ enum CINCompiler {
         return entries.count
     }
 
-    /// 組出 v2 內容；任何數值超出欄位範圍就回傳 nil，不截斷。
+    /// 每個值（依 valueTable 順序）的最短字碼索引。
+    /// 依序比較：字碼長度、候選位置、字母順序（entries 已依字母排序，先到先得）。
+    private static func shortestCodes(_ entries: [(code: String, values: [String])]) -> Data {
+        // 以 UTF-8 bytes 當鍵：String 的比較會把相容漢字（如 U+F900 與 U+8C48）視為同一字
+        var best: [[UInt8]: (len: Int, pos: Int, index: Int)] = [:]
+        for (i, e) in entries.enumerated() {
+            let len = e.code.utf8.count
+            for (pos, v) in e.values.prefix(firstPageCount).enumerated() {
+                let key = Array(v.utf8)
+                if let b = best[key], (b.len, b.pos) <= (len, pos) { continue }
+                best[key] = (len, pos, i)
+            }
+        }
+        var out = Data()
+        for e in entries { for v in e.values { out.appendU32(best[Array(v.utf8)].map { UInt32($0.index) } ?? noShortest) } }
+        return out
+    }
+
+    /// 組出現行版本的內容；任何數值超出欄位範圍就回傳 nil，不截斷。
     private static func encode(_ entries: [(code: String, values: [String])],
                                selkeys: String, cname: String) -> Data? {
         var codes = Data(), vals = Data(), strings = Data(), valueTable = Data(), pool = Data()
@@ -105,7 +127,8 @@ enum CINCompiler {
         let valsOff = codesOff + codes.count
         let stringsOff = valsOff + vals.count
         let valueTableOff = stringsOff + strings.count
-        let valuePoolOff = valueTableOff + valueTable.count
+        let shortestOff = valueTableOff + valueTable.count
+        let valuePoolOff = shortestOff + valueCount * 4
         // 後面的位移最大，它放得下，前面的就都放得下
         guard UInt32(exactly: valuePoolOff) != nil, UInt32(exactly: valueCount) != nil else { return nil }
 
@@ -128,9 +151,9 @@ enum CINCompiler {
         buf.writeU32(112, formatVersion)
         buf.writeU32(116, UInt32(valuePoolOff))
         buf.writeU32(120, UInt32(valueCount))
-        // 124：保留，填 0
+        buf.writeU32(124, UInt32(shortestOff))
 
-        for section in [codes, vals, strings, valueTable, pool] { buf.append(section) }
+        for section in [codes, vals, strings, valueTable, shortestCodes(entries), pool] { buf.append(section) }
         return buf
     }
 }
