@@ -1,5 +1,9 @@
 import Foundation
 
+// 必須在任何測試之前執行：所有資料一律寫進隨機暫存資料夾，不碰使用者的真實資料
+let testDataRoot = NSTemporaryDirectory() + "miaomi_tests_\(UUID().uuidString)"
+AppConstants.dataRootOverride = testDataRoot
+
 // Minimal test harness
 var passed = 0
 var failed = 0
@@ -617,6 +621,9 @@ testKeyShortcutDisplay()
 testKeyShortcutAllowed()
 testKeyShortcutMatchesEvent()
 testSystemHotKeysNames()
+testDataRootOverride()
+testPinnedStoreReopen()
 
 print("\n\(passed) passed, \(failed) failed")
+try? FileManager.default.removeItem(atPath: testDataRoot)
 exit(failed > 0 ? 1 : 0)

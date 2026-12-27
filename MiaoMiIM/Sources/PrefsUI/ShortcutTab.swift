@@ -18,10 +18,7 @@ struct ShortcutTab: View {
     }
 
     private static var cinCodes: Set<String>?
-    private static let dir: String = {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return appSupport.appendingPathComponent("MiaoMi/tables").path + "/"
-    }()
+    private static let dir = AppConstants.tablesDir + "/"
     private static let filePath = dir + "user_shortcuts.txt"
 
     var body: some View {
@@ -168,13 +165,6 @@ struct ShortcutTab: View {
     // MARK: - Data
 
     private func loadShortcuts() {
-        // Migrate from old path if needed
-        let oldPath = NSHomeDirectory() + "/Library/MiaoMiIM/tables/user_shortcuts.txt"
-        if !FileManager.default.fileExists(atPath: Self.filePath),
-           FileManager.default.fileExists(atPath: oldPath) {
-            try? FileManager.default.createDirectory(atPath: Self.dir, withIntermediateDirectories: true)
-            try? FileManager.default.copyItem(atPath: oldPath, toPath: Self.filePath)
-        }
         guard let text = try? String(contentsOfFile: Self.filePath, encoding: .utf8) else { return }
         shortcuts = text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
             let s = line.trimmingCharacters(in: .whitespaces)

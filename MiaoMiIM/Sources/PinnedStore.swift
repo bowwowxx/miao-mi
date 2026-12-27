@@ -15,8 +15,8 @@ final class PinnedStore {
 
     private var prefsObserver: Any?
 
-    init() {
-        let dir = AppConstants.sharedDir
+    /// - Parameter dir: 存放 pinned.db 的資料夾
+    init(dir: String = AppConstants.sharedDir) {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         self.path = dir + "/pinned.db"
         openDB()
