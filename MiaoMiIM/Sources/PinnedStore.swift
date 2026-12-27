@@ -41,11 +41,30 @@ final class PinnedStore {
         exec("PRAGMA journal_mode=WAL")
         exec("PRAGMA synchronous=NORMAL")
         exec("CREATE TABLE IF NOT EXISTS pinned(code TEXT PRIMARY KEY, chars TEXT NOT NULL)")
-        // 預設固定排序（常見同碼字衝突）
-        exec("INSERT OR IGNORE INTO pinned(code,chars) VALUES('hj','手乎')")
+        seedDefaultsOnce()
         prepare("INSERT OR REPLACE INTO pinned(code,chars) VALUES(?1,?2)", &stmtUpsertPinned)
         prepare("DELETE FROM pinned WHERE code=?1", &stmtDeletePinned)
         loadPinnedCache()
+    }
+
+    /// 預設固定排序（常見同碼字衝突）只在全新的資料庫寫入一次；
+    /// 以 user_version 記錄，使用者解除後重開不會復原。
+    private func seedDefaultsOnce() {
+        exec("BEGIN IMMEDIATE")
+        if userVersion() == 0 {
+            exec("INSERT OR IGNORE INTO pinned(code,chars) VALUES('hj','手乎')")
+            exec("PRAGMA user_version=1")
+        }
+        exec("COMMIT")
+    }
+
+    /// 讀不到時回傳 nil（不寫入預設）
+    private func userVersion() -> Int32? {
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        return sqlite3_column_int(stmt, 0)
     }
 
     // MARK: - Pinned order
