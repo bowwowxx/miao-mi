@@ -40,9 +40,9 @@
     <key>tsInputMethodKeyboardLayoutOverrideKey</key>
     <string>com.apple.keylayout.ABC</string>
     <key>tsInputMethodIconFileKey</key>
-    <string>menu_icon.pdf</string>
-    <!-- macOS 26 起選單圖示走 input mode 的 icon key（模板自動反轉）；
-         無 mode 的輸入法會改用 app icon（彩色、不反轉）。比照 Squirrel／Apple 內建輸入法宣告單一 mode。 -->
+    <string>icon.icns</string>
+    <!-- macOS 26 起選單圖示走 input mode 的 icon key。單色或彩色的向量 PDF 都會被當成模板轉成單色，
+         要保留顏色必須用點陣圖（icns）。比照 Squirrel／Apple 內建輸入法宣告單一 mode。 -->
     <key>ComponentInputModeDict</key>
     <dict>
         <key>tsInputModeListKey</key>
@@ -63,11 +63,11 @@
                 <key>tsInputModeIsVisibleKey</key>
                 <true/>
                 <key>tsInputModeMenuIconFileKey</key>
-                <string>menu_icon.pdf</string>
+                <string>icon.icns</string>
                 <key>tsInputModeAlternateMenuIconFileKey</key>
-                <string>menu_icon.pdf</string>
+                <string>icon.icns</string>
                 <key>tsInputModePaletteIconFileKey</key>
-                <string>menu_icon.pdf</string>
+                <string>icon.icns</string>
                 <key>tsInputModePrimaryInScriptKey</key>
                 <true/>
                 <key>tsInputModeScriptKey</key>
