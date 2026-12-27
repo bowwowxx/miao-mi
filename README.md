@@ -1,9 +1,29 @@
 # 喵米（MiaoMi）
 
-macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零依賴、單一 app。
+<p align="center"><img src="docs/images/mascot.png" width="640" alt="貓娘的四種狀態：待機、打字、連打、睡著"></p>
 
-衍生自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）。只有打字、查碼（注音反查、同音字）、
-繁簡轉換、固定排序（`,,PIN`）、`,,` 指令與擴充表。沒有聯想、詞庫、語料或字頻學習，不連網。
+macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零第三方依賴。衍生自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）。
+
+| 重點 | 內容 |
+|---|---|
+| 精簡核心 | 先減再加：拿掉速成、日文等，程式從 6,630 行減到 6,313 行，才開始加新功能 |
+| 修好 bug | 大字表對錯字、多字詞被拆開、重新匯入無效、自動送字後的空白、`hj` 固定排序復原 |
+| 拆碼教練 | 有更短的碼就提醒，例如「好 → ab」 |
+| 選字窗貓 | 待機、打字、連打、睡著四種狀態 |
+| AI 改文 | `,,AI` 改寫選取的文字，可用 Claude、Codex 或自架模型 |
+| AI commit | `,,CM` 用中文說改了什麼，變成一行英文，只貼上、不執行 |
+
+候選字只照字表順序與您的固定排序。輸入法本身不連網，也不記錄打了什麼。
+
+| 選字窗與貓娘 | 拆碼教練 |
+|---|---|
+| <img src="docs/images/candidates.png" width="400" alt="選字窗旁的貓娘"> | <img src="docs/images/coach.png" width="400" alt="送字後提示較短的字碼"> |
+
+| `,,AI` 改寫 | `,,CM` commit 說明 |
+|---|---|
+| <img src="docs/images/rewrite.png" width="400" alt="AI 改寫的預覽視窗"> | <img src="docs/images/commit.png" width="400" alt="用中文寫 commit 說明"> |
+
+圖中文字與字碼僅為示意。
 
 ## 需求
 
@@ -20,21 +40,21 @@ macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零依賴、單一 app。
 登出再登入，到「系統設定 → 鍵盤 → 輸入方式 → ＋ → 繁體中文 → 喵米」加入。首次切換時會引導匯入字表，
 之後也可從輸入法選單的「偏好設定⋯」匯入。
 
-## 開發
+中文模式下打 `,,H` 可以看所有指令。`,,AI`、`,,CM` 要先安裝並登入 `claude` 或 `codex`（或填自架模型的位址），
+並允許「喵米小幫手」使用「輔助使用」。使用 Claude 或 Codex 時，選取或輸入的文字會送到雲端。
 
-```bash
-./miaomi.sh build            # 只編譯（沒有 Xcode 專案，直接呼叫 swiftc）
-./miaomi.sh install          # 只安裝
-./miaomi.sh uninstall        # 移除（可選擇保留使用者資料）
-MiaoMiIM/Tests/run_tests.sh  # 測試（只用暫存資料夾）
-```
+## 來源與授權
 
-版本號取自 `CHANGELOG.md` 第一個 `## [x.y.z]` 標題。
+本專案以 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2 的原始碼為基礎改作，依 MIT License 使用。
+原著作權聲明「Copyright (c) 2026 FakeRocket543」與授權全文保留在 [`LICENSE`](LICENSE)，本專案同樣以 MIT 授權。
 
-使用者資料在 `~/Library/Application Support/MiaoMi/`：`liu.cin`、`liu.bin`、`pinned.db`（固定排序）、
-`tables/`（擴充表）、`commands.json`（自訂指令），由 app 首次啟動時建立。
+| 內容 | 來源 | 授權 |
+|---|---|---|
+| 輸入法原始碼基礎 | [OhMyBias](https://github.com/plateaukao/ohmybias) | MIT |
+| 注音對照表 | 威注音 VanguardLexicon | MIT |
+| 繁簡對照表 | OpenCC | Apache 2.0 |
+| 字頻（只用於排列反查與同音字結果） | 萌典 | CC0 |
 
-## 授權
+嘸蝦米字表有其著作權，本專案不附，也不可加入 repo。
 
-MIT（見 `LICENSE`）。注音對照表來自威注音 VanguardLexicon（MIT）、繁簡對照表來自 OpenCC（Apache 2.0）、
-字頻來自萌典（CC0，只用於排列反查與同音字結果）。
+本專案與 [Claude](https://claude.com/claude-code) 協作開發，貓娘由使用者以 Muse 繪製。
