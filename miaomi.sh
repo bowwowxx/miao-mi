@@ -3,12 +3,12 @@ set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-# 喵米建置／安裝工具（開發用；使用者請用 release 的 MiaoMi.pkg）
+# 喵米建置／安裝工具
 # 用法: ./miaomi.sh            編譯 + 安裝
 #       ./miaomi.sh build      只編譯
 #       ./miaomi.sh install    只安裝（已編譯過）
 #       ./miaomi.sh uninstall  移除
-# 環境變數 ARCH=arm64|x86_64 指定編譯架構（預設＝本機架構；release.sh 兩種各編一次）
+# 只支援 Apple Silicon（arm64）
 
 G='\033[32m'; Y='\033[33m'; R='\033[31m'; C='\033[36m'; N='\033[0m'
 ok()   { printf "${G}[OK] %s${N}\n" "$1"; }
@@ -22,8 +22,7 @@ IM_APP="$IM_BUILD/MiaoMiIM.app"
 INSTALL_DIR="/Library/Input Methods"
 USER_DIR="$HOME/Library/Application Support/MiaoMi"
 IM_BUNDLE_ID="tips.bowwow.inputmethod.miaomi"
-ARCH="${ARCH:-$(uname -m)}"
-case "$ARCH" in arm64|x86_64) ;; *) err "ARCH 必須是 arm64 或 x86_64（目前：$ARCH）";; esac
+[ "$(uname -m)" = "arm64" ] || err "喵米只支援 Apple Silicon（arm64），目前是 $(uname -m)"
 
 check_xcode() {
     if ! xcode-select -p &>/dev/null; then
@@ -34,7 +33,7 @@ check_xcode() {
 }
 
 build_im() {
-    printf "${C}> 編譯輸入法（$ARCH）...${N}\n"
+    printf "${C}> 編譯輸入法（arm64）...${N}\n"
     rm -rf "$IM_BUILD"
     mkdir -p "$IM_APP/Contents/MacOS" "$IM_APP/Contents/Resources"
 
@@ -57,19 +56,19 @@ build_im() {
     echo -n "APPL????" > "$IM_APP/Contents/PkgInfo"
 
     xcrun --sdk macosx swiftc -module-name MiaoMiIM \
-        -target "${ARCH}-apple-macos14.0" \
+        -target arm64-apple-macos14.0 \
         -sdk "$(xcrun --sdk macosx --show-sdk-path)" -O \
         -o "$IM_APP/Contents/MacOS/MiaoMiIM" \
         $(find "$IM_SRC" -name "*.swift" | sort)
 
-    ok "MiaoMiIM.app ($ARCH, build $STAMP.$HASH, $(du -sh "$IM_APP" | cut -f1))"
+    ok "MiaoMiIM.app (arm64, build $STAMP.$HASH, $(du -sh "$IM_APP" | cut -f1))"
 }
 
 do_install() {
     [ -d "$IM_APP" ] || err "請先執行 ./miaomi.sh build"
-    # release.sh 會把 build/ 留成最後一種架構（x86_64）；裝到本機前先確認架構相符
+    # 裝到本機前先確認架構相符
     local built; built="$(lipo -archs "$IM_APP/Contents/MacOS/MiaoMiIM" 2>/dev/null || true)"
-    [ "$built" = "$ARCH" ] || err "build/ 是 $built 版、本機是 $ARCH，請改跑 ./miaomi.sh 重編再安裝"
+    [ "$built" = "arm64" ] || err "build/ 是「$built」版，不是 arm64，請改跑 ./miaomi.sh 重編再安裝"
     printf "${C}> 安裝輸入法（需要管理員密碼）...${N}\n"
     killall MiaoMiIM 2>/dev/null || true; sleep 1
 
@@ -100,7 +99,7 @@ do_uninstall() {
     killall MiaoMiIM 2>/dev/null || true; sleep 0.5
     sudo rm -rf "$INSTALL_DIR/MiaoMiIM.app"
     defaults delete $IM_BUNDLE_ID 2>/dev/null || true
-    printf "一併刪除使用者資料（字表、字頻）？[y/N] "; read -r c
+    printf "一併刪除使用者資料（字表、固定排序）？[y/N] "; read -r c
     [[ "$c" =~ ^[Yy]$ ]] && rm -rf "$USER_DIR" && echo "已刪除 $USER_DIR"
     ok "移除完成，請登出再登入"
 }

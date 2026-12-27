@@ -20,7 +20,6 @@ final class PinnedStore {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         self.path = dir + "/pinned.db"
         openDB()
-        migrateFromFreqDB(dir: dir)
         prefsObserver = DistributedNotificationCenter.default().addObserver(
             forName: .init("tips.bowwow.miaomi.prefsChanged"), object: nil, queue: .main
         ) { [weak self] _ in self?.reloadPinned() }
@@ -47,36 +46,6 @@ final class PinnedStore {
         prepare("INSERT OR REPLACE INTO pinned(code,chars) VALUES(?1,?2)", &stmtUpsertPinned)
         prepare("DELETE FROM pinned WHERE code=?1", &stmtDeletePinned)
         loadPinnedCache()
-    }
-
-    /// 舊版 freq.db：字頻表已無用，只搬 pinned 資料過來，成功後整個刪除。
-    /// 舊檔打不開就先留著（下次啟動再試），不能冒丟固定排序的險。
-    private func migrateFromFreqDB(dir: String) {
-        let old = dir + "/freq.db"
-        guard FileManager.default.fileExists(atPath: old) else { return }
-        var odb: OpaquePointer?
-        let rc = sqlite3_open_v2(old, &odb, SQLITE_OPEN_READONLY, nil)
-        defer { sqlite3_close(odb) }
-        guard rc == SQLITE_OK else { return }
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(odb, "SELECT code, chars FROM pinned", -1, &stmt, nil) == SQLITE_OK {
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                let code = String(cString: sqlite3_column_text(stmt, 0))
-                let chars = String(cString: sqlite3_column_text(stmt, 1))
-                // 舊資料覆蓋新 DB 的預設值（使用者調整過的 hj 順序優先於種子）
-                guard let up = stmtUpsertPinned else { continue }
-                sqlite3_reset(up)
-                sqlite3_bind_text(up, 1, code, -1, SQLITE_TRANSIENT)
-                sqlite3_bind_text(up, 2, chars, -1, SQLITE_TRANSIENT)
-                sqlite3_step(up)
-            }
-        }
-        sqlite3_finalize(stmt)
-        for suffix in ["", "-wal", "-shm"] {
-            try? FileManager.default.removeItem(atPath: old + suffix)
-        }
-        loadPinnedCache()
-        DebugLog.log("PinnedStore: migrated pinned rows from freq.db and removed it")
     }
 
     // MARK: - Pinned order

@@ -1,11 +1,10 @@
 .DS_Store
 build/
 MiaoMiIM/build/
-MiaoMiPrefs/build/
 liu.cin
+liu.bin
 *.bak
 __pycache__/
 .claude/
 /MiaoMiIM.zip
-/MiaoMiPrefs.zip
 /MiaoMi-*.pkg
