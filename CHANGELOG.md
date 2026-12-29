@@ -4,7 +4,7 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
-## 未發佈
+## [0.6.0]
 
 ### 新增
 - `,,RE`：先複製對方的訊息，用中文說重點，AI 寫出完整回覆。只貼上，不送出；語氣可選一般、正式、輕鬆，語言跟著對方。
