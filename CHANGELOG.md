@@ -4,7 +4,7 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
-## 未發佈
+## [0.5.3]
 
 ### 新增
 - `,,SH`：用中文說想做什麼，AI 給一行終端機指令與說明。只貼上，不執行；會改動或刪除東西的以紅字標示，要按 ⌘Enter 才貼上。
