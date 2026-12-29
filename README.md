@@ -89,6 +89,26 @@ GB10 也可以換成其他有 OpenAI 相容 API 的地端模型。連不到時�
 | `,,ZH`／`,,TO` | 注音查碼／同音字 |
 | `,,H` | 顯示所有指令 |
 
+### `,,SH` 可以這樣問
+
+在終端機打 `,,SH` 加空白，用平常說話的方式寫想做的事，按 Enter。以下是實際問過的例子，每次得到的指令可能略有不同：
+
+| 這樣問 | 得到的指令 |
+|---|---|
+| 我想搬移下載資料夾的 pdf 到文件的 報表 資料夾 | `mkdir -p ~/Documents/報表 && mv -n ~/Downloads/*.pdf ~/Documents/報表/` |
+| 在這個資料夾找出有寫到 timeout 的檔案 | `grep -rli 'timeout' .` |
+| 看 8080 port 被誰佔用 | `lsof -nP -iTCP:8080 -sTCP:LISTEN` |
+| 看 kafka 這個 namespace 裡沒在跑的 pod | `oc get pods -n kafka --no-headers \| grep -vE 'Running\|Completed'` |
+| 看某個 pod 前一次當掉的 log | `oc logs <pod> --previous` |
+| 列出 IBM Cloud 上的 openshift 叢集 | `ibmcloud oc cluster ls` |
+| 重啟 api 這個 deployment | 🔴 `oc rollout restart deployment/api` |
+| 刪掉 7 天前的 log 檔 | 🔴 `find . -type f -name '*.log' -mtime +7 -delete` |
+
+- 🔴 會改動或刪除東西，畫面以紅字標示，要按 `⌘↩` 才貼上。紅字只是提醒，可能漏標，執行前請自己看過
+- `<pod>` 這種角括號要換成實際的名稱；問的時候直接說出名稱，就會幫你填好
+- 預設是 Mac 的寫法，要 Linux 的就在句子裡說「在 Linux」
+- 只看得到你打的那句話，不知道你有哪些檔案或叢集，名稱和位置說清楚會比較準
+
 ## 來源與授權
 
 本專案以 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2 的原始碼為基礎改作，依 MIT License 使用。
