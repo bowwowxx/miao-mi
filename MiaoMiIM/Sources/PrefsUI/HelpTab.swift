@@ -78,7 +78,8 @@ struct HelpTab: View {
 
                 guide("跟貓娘聊天", icon: "bubble.left", steps: [
                     "打 ,,MI + Space，輸入一句話按 Enter，Esc 關閉",
-                    "她不記得上一句，不能上網，也看不到檔案和螢幕",
+                    "用 Claude 或 Codex 時，店家、天氣這類會變動的事會上網查，要等久一點；GB10 不能查",
+                    "問的內容會成為搜尋關鍵字，不要打機密資料；她不記得上一句，也看不到檔案和螢幕",
                 ])
 
                 guide("同音字查詢", icon: "character.phonetic", steps: [

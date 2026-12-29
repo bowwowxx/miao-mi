@@ -24,6 +24,15 @@ final class ChatFlow: ObservableObject {
         self.ask = ask
     }
 
+    /// 上網查過的回答可能夾帶 Markdown 連結，只留文字
+    static func clean(_ raw: String) -> String {
+        PlainText.clean(raw.replacingOccurrences(of: #"\s*\(\[[^\]]*\]\(https?://[^)\s]*\)\)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\[([^\]]*)\]\(https?://[^)\s]*\)"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: "**", with: ""))
+    }
+
+    var canSearch: Bool { AITask.chat.canSearch(config.source) }
+
     /// `MiaoMiHelper.app` 裡的圖檔名
     var face: String {
         switch state {
@@ -51,7 +60,7 @@ final class ChatFlow: ObservableObject {
         let current = round
         job = ask(said, config) { [self] result in
             guard current == round else { return }
-            switch result.map(PlainText.clean) {
+            switch result.map(Self.clean) {
             case .success(let answer) where !answer.isEmpty:
                 state = .answered(answer)
                 input = ""

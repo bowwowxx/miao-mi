@@ -5,6 +5,8 @@ struct ChatView: View {
     /// 缺圖時只顯示文字
     var imageDir = (Bundle.main.resourcePath ?? "") + "/mascot"
     @FocusState private var typing: Bool
+    /// 等超過 5 秒，多半是在上網查
+    @State private var waiting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -31,18 +33,24 @@ struct ChatView: View {
             }
             HStack {
                 TextField("想聊什麼？", text: $flow.input)
-                    .textFieldStyle(.roundedBorder)
+                    .softField(focused: typing)
                     .focused($typing)
                     .disabled(flow.state == .working)
                     .onSubmit { flow.submit() }
                 Button("關閉") { flow.close() }.keyboardShortcut(.cancelAction)
             }
-            Text("她不記得上一句，也看不到你的檔案和螢幕").font(.caption).foregroundStyle(.secondary)
+            Text("她不記得上一句，也看不到你的檔案和螢幕。" + (flow.canSearch ? "會變動的事會上網查" : "\(flow.config.name(of: flow.config.source)) 不能上網查")).font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { typing = true }
+        .task(id: flow.state) {
+            waiting = false
+            guard flow.state == .working, flow.canSearch else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { waiting = true }
+        }
         .onChange(of: flow.state) { if flow.state != .working { typing = true } }
     }
 
@@ -51,7 +59,7 @@ struct ChatView: View {
             switch flow.state {
             case .answered(let text): Text(text).textSelection(.enabled)
             case .failed(let error):  Label(error.message, systemImage: "exclamationmark.triangle").textSelection(.enabled)
-            case .working:            Text("嗯⋯⋯").foregroundStyle(.secondary)
+            case .working:            Text(waiting ? "我查一下喔⋯⋯" : "嗯⋯⋯").foregroundStyle(.secondary)
             default:                  Text("主人，找我嗎？")
             }
         }

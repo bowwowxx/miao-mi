@@ -25,7 +25,7 @@ struct ReplyView: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
             TextField("想回的重點，例如：可以，但要延到週五（可留空）", text: $flow.input, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
+                .softField(focused: typing)
                 .focused($typing)
                 .disabled(flow.state != .editing)
                 .onSubmit { flow.submit() }

@@ -109,6 +109,7 @@ final class HelperApp: NSObject, NSApplicationDelegate {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let host = NSHostingController(rootView: view)
         host.sizingOptions = .preferredContentSize
+        host.safeAreaRegions = []   // 標題列是透明的，不必在上方留空
         p.contentViewController = host
         return p
     }

@@ -16,7 +16,7 @@ struct CommitView: View {
             }
             TextField("用中文說改了什麼", text: $flow.input, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
+                .softField(focused: typing)
                 .focused($typing)
                 .disabled(flow.state != .editing)
                 .onSubmit { flow.submit() }

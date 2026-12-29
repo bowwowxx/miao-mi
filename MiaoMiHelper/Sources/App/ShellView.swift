@@ -21,7 +21,7 @@ struct ShellView: View {
             }
             TextField("想做什麼？例如：找這個資料夾裡有寫到高鐵的檔案", text: $flow.input, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
+                .softField(focused: typing)
                 .focused($typing)
                 .disabled(flow.state != .editing)
                 .onSubmit { flow.submit() }
