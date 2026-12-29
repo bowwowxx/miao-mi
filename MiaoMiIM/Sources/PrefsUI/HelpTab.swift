@@ -69,6 +69,18 @@ struct HelpTab: View {
                     "預設是 Mac 的寫法，要 Linux 的就說「在 Linux」",
                 ])
 
+                guide("幫我回", icon: "arrowshape.turn.up.left", steps: [
+                    "複製對方的訊息，點到要回覆的輸入框，打 ,,RE + Space",
+                    "用中文說重點（可留空），按 Enter 寫出回覆，再按 Enter 貼上；只貼上，不會送出",
+                    "可選一般、正式、輕鬆；回覆的語言跟著對方",
+                    "按 Enter 前不會送出任何內容；密碼管理工具標記為機密的內容不讀取",
+                ])
+
+                guide("跟貓娘聊天", icon: "bubble.left", steps: [
+                    "打 ,,MI + Space，輸入一句話按 Enter，Esc 關閉",
+                    "她不記得上一句，不能上網，也看不到檔案和螢幕",
+                ])
+
                 guide("同音字查詢", icon: "character.phonetic", steps: [
                     "打 ,,TO + Space 進入同音字模式",
                     "進入後每次送字都會列出該字的同音字",
@@ -134,6 +146,8 @@ struct HelpTab: View {
                     (",,AI", "改寫選取的文字"),
                     (",,CM", "用中文寫 commit 說明，轉成英文"),
                     (",,SH", "用中文問一行終端機指令"),
+                    (",,RE", "幫忙回覆剛複製的訊息"),
+                    (",,MI", "跟貓娘聊天"),
                     (",,PIN", "固定同碼字排序"),
                     (",,UNPINx", "解除碼 x 的固定排序"),
                     (",,C", "顯示當前模式"),

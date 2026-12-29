@@ -1,7 +1,7 @@
 import Foundation
 
 /// ,,CM：用中文說改了什麼 → AI 寫成一行英文 commit message → 貼上（不執行）。只在主執行緒使用。
-/// ,,SH 走同一套流程，只換指令名稱與整理結果的方式（`ShellAnswer`）。
+/// ,,SH 與 ,,RE 走同一套流程，只換指令名稱、送出的內容與整理結果的方式（`ShellAnswer`、`ReplyDraft`）。
 final class CommitFlow: ObservableObject {
     enum State: Equatable { case idle, opening, editing, working, result(String), failed(AIError) }
 
@@ -18,6 +18,8 @@ final class CommitFlow: ObservableObject {
     private let text: TextAccess
     private let command: String
     private let clean: (String) -> Result<String, AIError>
+    /// 由輸入框的文字組成要送的內容，nil＝不送
+    private let compose: (String) -> String?
     private let ask: RewriteFlow.Rewrite
     private var pid: pid_t?
     private var job: AIJob?
@@ -25,11 +27,13 @@ final class CommitFlow: ObservableObject {
     private var round = 0
 
     init(text: TextAccess, configPath: String, command: String = ",,CM",
-         clean: @escaping (String) -> Result<String, AIError> = CommitFlow.cleanMessage, ask: @escaping RewriteFlow.Rewrite) {
+         clean: @escaping (String) -> Result<String, AIError> = CommitFlow.cleanMessage,
+         compose: @escaping (String) -> String? = { $0.isEmpty ? nil : $0 }, ask: @escaping RewriteFlow.Rewrite) {
         self.text = text
         self.configPath = configPath
         self.command = command
         self.clean = clean
+        self.compose = compose
         self.ask = ask
     }
 
@@ -82,8 +86,7 @@ final class CommitFlow: ObservableObject {
     }
 
     func submit() {
-        let said = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard pid != nil, !said.isEmpty else { return }
+        guard pid != nil, let said = compose(input.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
         stop()
         guard loadConfig() else { state = .failed(.failed("設定檔 ai.json 格式錯誤")); return }
         state = .working
@@ -109,6 +112,11 @@ final class CommitFlow: ObservableObject {
         c.source = source
         try? c.save(path: configPath)
         config = c
+        resubmit()
+    }
+
+    /// 換了來源或語氣；還沒送出過就不動
+    func resubmit() {
         if state != .editing { submit() }
     }
 

@@ -84,6 +84,7 @@ build_helper() {
     mkdir -p "$HELPER_APP/Contents/MacOS" "$HELPER_APP/Contents/Resources"
     cp "$HELPER_SRC/Resources/Info.plist" "$HELPER_APP/Contents/Info.plist"
     cp "$IM_RES/icon.icns" "$HELPER_APP/Contents/Resources/"
+    cp -R "$IM_RES/mascot" "$HELPER_APP/Contents/Resources/"
     local VER; VER=$(grep -m1 '^## \[' "$ROOT/CHANGELOG.md" | sed 's/.*\[\(.*\)\].*/\1/')
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VER}" "$HELPER_APP/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VER}.$(date +%Y%m%d.%H%M)" "$HELPER_APP/Contents/Info.plist"
@@ -157,7 +158,7 @@ do_install() {
     fi
     [ -f "$USER_DIR/liu.cin" ] || [ -f "$USER_DIR/liu.bin" ] || warn "首次切換到喵米時會引導匯入 liu.cin 字表"
     if [ -n "$reauth" ]; then
-        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,AI、,,CM、,,SH 不能用"
+        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,AI、,,CM、,,SH、,,RE 不能用"
     fi
 }
 
