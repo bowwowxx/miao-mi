@@ -2,7 +2,7 @@ import Foundation
 
 /// 輸入法 → 喵米小幫手的本機 Unix socket。只送「要做什麼」，不含任何文字（鐵律 R3、R4）。
 enum HelperLink {
-    enum Signal: String { case rewrite, commit }
+    enum Signal: String { case rewrite, commit, shell }
 
     static var socketPath: String { AppConstants.sharedDir + "/helper/ai.sock" }
 

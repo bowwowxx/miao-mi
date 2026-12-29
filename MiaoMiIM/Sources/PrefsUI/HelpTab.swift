@@ -61,6 +61,13 @@ struct HelpTab: View {
                     "只會貼上，不會執行；和 AI 改寫共用小幫手與 AI 來源",
                 ])
 
+                guide("用中文問指令", icon: "terminal", steps: [
+                    "在終端機打 ,,SH + Space，用中文說想做什麼，按 Enter",
+                    "AI 給一行指令與說明，Enter 貼上；會改動或刪除東西的以紅字標示，要按 ⌘Enter",
+                    "只會貼上，不會執行；紅字只是提醒，執行前請自己看過",
+                    "預設是 Mac 的寫法，要 Linux 的就說「在 Linux」",
+                ])
+
                 guide("同音字查詢", icon: "character.phonetic", steps: [
                     "打 ,,TO + Space 進入同音字模式",
                     "進入後每次送字都會列出該字的同音字",
@@ -125,6 +132,7 @@ struct HelpTab: View {
                     (",,RL", "重載字表＋擴充表"),
                     (",,AI", "改寫選取的文字"),
                     (",,CM", "用中文寫 commit 說明，轉成英文"),
+                    (",,SH", "用中文問一行終端機指令"),
                     (",,PIN", "固定同碼字排序"),
                     (",,UNPINx", "解除碼 x 的固定排序"),
                     (",,C", "顯示當前模式"),

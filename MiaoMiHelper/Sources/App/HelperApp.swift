@@ -15,9 +15,13 @@ final class HelperApp: NSObject, NSApplicationDelegate {
     private lazy var commitFlow = CommitFlow(text: Self.access, configPath: configPath) {
         AIRewriter.run(.commit, $0, config: $1, completion: $2)
     }
+    private lazy var shellFlow = CommitFlow(text: Self.access, configPath: configPath, command: ",,SH", clean: ShellAnswer.clean) {
+        AIRewriter.run(.shell, $0, config: $1, completion: $2)
+    }
     private var server: HelperServer?
     private lazy var preview = Self.makePanel(PreviewView(flow: flow))
     private lazy var commitPanel = Self.makePanel(CommitView(flow: commitFlow))
+    private lazy var shellPanel = Self.makePanel(ShellView(flow: shellFlow))
     private var settings: NSWindow?
     private var notice: NSPanel?
 
@@ -37,12 +41,17 @@ final class HelperApp: NSObject, NSApplicationDelegate {
         commitFlow.onClose = { [weak self] in self?.commitPanel.orderOut(nil) }
         commitFlow.onNotice = { [weak self] in self?.show($0) }
         commitFlow.onNeedsPermission = { [weak self] in self?.openSettings() }
+        shellFlow.onOpen = { [weak self] in self?.open(\.shellPanel) }
+        shellFlow.onClose = { [weak self] in self?.shellPanel.orderOut(nil) }
+        shellFlow.onNotice = { [weak self] in self?.show($0) }
+        shellFlow.onNeedsPermission = { [weak self] in self?.openSettings() }
         let server = HelperServer(path: HelperLink.socketPath) { [weak self] signal in
             // 一次只開一個視窗
-            guard let self, flow.state == .idle, commitFlow.state == .idle else { return }
+            guard let self, flow.state == .idle, commitFlow.state == .idle, shellFlow.state == .idle else { return }
             switch signal {
             case .rewrite: flow.begin()
             case .commit:  commitFlow.begin()
+            case .shell:   shellFlow.begin()
             }
         }
         guard server.start() else { NSApp.terminate(nil); return }
@@ -59,6 +68,7 @@ final class HelperApp: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         flow.cancel()
         commitFlow.cancel()
+        shellFlow.cancel()
         server?.stop()
     }
 

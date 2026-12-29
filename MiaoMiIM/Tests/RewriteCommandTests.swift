@@ -24,6 +24,9 @@ func testCommitCommand() {
     for ch in ",,cm" { engine.handleLetter(String(ch)) }
     engine.handleSpace()
     checkEqual(mock.helperRequests, [.commit], ",,CM")
+    for ch in ",,sh" { engine.handleLetter(String(ch)) }
+    engine.handleSpace()
+    checkEqual(mock.helperRequests, [.commit, .shell], ",,SH")
     check(mock.commits.isEmpty && mock.toasts.isEmpty, "不送出任何文字")
 }
 

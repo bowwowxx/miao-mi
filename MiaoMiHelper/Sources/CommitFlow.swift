@@ -1,6 +1,7 @@
 import Foundation
 
 /// ,,CM：用中文說改了什麼 → AI 寫成一行英文 commit message → 貼上（不執行）。只在主執行緒使用。
+/// ,,SH 走同一套流程，只換指令名稱與整理結果的方式（`ShellAnswer`）。
 final class CommitFlow: ObservableObject {
     enum State: Equatable { case idle, opening, editing, working, result(String), failed(AIError) }
 
@@ -15,15 +16,20 @@ final class CommitFlow: ObservableObject {
 
     private let configPath: String
     private let text: TextAccess
+    private let command: String
+    private let clean: (String) -> Result<String, AIError>
     private let ask: RewriteFlow.Rewrite
     private var pid: pid_t?
     private var job: AIJob?
     /// 取消、修改或重寫後，晚到的結果以此辨識並丟棄
     private var round = 0
 
-    init(text: TextAccess, configPath: String, ask: @escaping RewriteFlow.Rewrite) {
+    init(text: TextAccess, configPath: String, command: String = ",,CM",
+         clean: @escaping (String) -> Result<String, AIError> = CommitFlow.cleanMessage, ask: @escaping RewriteFlow.Rewrite) {
         self.text = text
         self.configPath = configPath
+        self.command = command
+        self.clean = clean
         self.ask = ask
     }
 
@@ -38,6 +44,11 @@ final class CommitFlow: ObservableObject {
             line = String(line.dropFirst().dropLast())
         }
         return line
+    }
+
+    static func cleanMessage(_ raw: String) -> Result<String, AIError> {
+        let message = clean(raw)
+        return message.isEmpty ? .failure(.empty) : .success(message)
     }
 
     /// 單引號內 shell 不解讀任何字元；`'` 本身要先結束引號再補上
@@ -58,7 +69,7 @@ final class CommitFlow: ObservableObject {
                 onOpen()
             case .failure(let error):
                 state = .idle
-                if error == .noPermission { onNeedsPermission() } else { onNotice("這裡不能使用 ,,CM") }
+                if error == .noPermission { onNeedsPermission() } else { onNotice("這裡不能使用 \(command)") }
             }
         }
     }
@@ -79,8 +90,8 @@ final class CommitFlow: ObservableObject {
         let current = round
         job = ask(said, config) { [self] result in
             guard current == round else { return }
-            switch result.map(Self.clean) {
-            case .success(let message): state = message.isEmpty ? .failed(.empty) : .result(message)
+            switch result.flatMap(clean) {
+            case .success(let message): state = .result(message)
             case .failure(let error):   state = .failed(error)
             }
         }
@@ -107,9 +118,11 @@ final class CommitFlow: ObservableObject {
         if open { onClose() }
     }
 
-    func accept(wholeCommand: Bool) {
+    func accept(wholeCommand: Bool) { accept { wholeCommand ? Self.command($0) : $0 } }
+
+    func accept(_ pick: (String) -> String) {
         guard case .result(let message) = state, let target = pid else { return }
-        let output = wholeCommand ? Self.command(message) : message
+        let output = pick(message)
         reset()
         onClose()
         text.target { [self] now in

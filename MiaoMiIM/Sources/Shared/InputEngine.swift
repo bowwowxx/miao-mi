@@ -12,7 +12,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidShowCodeHint(_ text: String, duration: Double)
     func engineDidDeleteBack()
     func engineDidPasteText(_ text: String)
-    /// ,,AI／,,CM：交給喵米小幫手
+    /// ,,AI／,,CM／,,SH：交給喵米小幫手
     func engineDidRequestHelper(_ signal: HelperLink.Signal)
 }
 
@@ -474,6 +474,7 @@ final class InputEngine {
             "t": .t, "s": .s, "ts": .ts, "st": .st
         ]
         if cmd == "cm" { delegate?.engineDidRequestHelper(.commit); return }
+        if cmd == "sh" { delegate?.engineDidRequestHelper(.shell); return }
         if cmd == "ai" { delegate?.engineDidRequestHelper(.rewrite); return }
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
         if cmd == "pin" {
@@ -537,6 +538,7 @@ final class InputEngine {
             • ,,PIN 固定同碼字排序  ,,UNPINx 解除
             • ,,AI 改寫選取的文字（需開啟喵米小幫手）
             • ,,CM 用中文寫 commit 說明，轉成英文貼上
+            • ,,SH 用中文問一行終端機指令，只貼上、不執行
             • ,,C 顯示目前模式
             • ,,H 顯示本說明
 
