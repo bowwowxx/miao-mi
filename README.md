@@ -66,9 +66,12 @@ cd miao-mi
 | Codex | 安裝 `codex` 指令並登入 | 雲端 |
 | GB10（地端 AI） | OpenAI 相容 API 的位址，例如 `http://主機:8888/v1` | 自己的機器 |
 
+**模型**：Claude 和 Codex 會自動讀取 Claude Code、Codex 目前設定的模型，所以要先在那邊登入並選好模型，之後換模型也會跟著換。
+沒設定過就用它們的預設；想讓喵米固定用某個模型，在小幫手的「模型」欄填名稱。
+
 GB10 也可以換成其他有 OpenAI 相容 API 的地端模型。連不到時只會提示，不會自動改送雲端。
 
-1. 準備好上表任一種 AI
+1. 準備好上表任一種 AI，用 Claude 或 Codex 的話先登入並選好模型
 2. 執行 `open ~/Applications/MiaoMiHelper.app`，選擇 AI 來源
 3. 在小幫手視窗按「前往開啟⋯」，打開 MiaoMiHelper，看到「已開啟」就完成。用安裝檔更新後要重新打開一次
 
