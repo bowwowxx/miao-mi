@@ -32,6 +32,30 @@ func testCommitCommand() {
     check(mock.commits.isEmpty && mock.toasts.isEmpty, "不送出任何文字")
 }
 
+/// `,` 本身有候選字時，V/R/S/F 不可以被當成選字鍵，否則 ,,RE 會送出字並變成 ,,e
+func testCommandsIgnoreQuickSelect() {
+    let path = makeTestDir() + "/t.cin"
+    try! "%chardef begin\n, ，\n, 甲\n, 乙\n, 丙\n, 丁\nab 好\n%chardef end\n".write(toFile: path, atomically: true, encoding: .utf8)
+    let table = CINTable(); table.load(cinPath: path)
+    let engine = InputEngine(cinTable: table, pinnedStore: PinnedStore(dir: makeTestDir()), prefs: MockPreferences()), mock = MockEngineDelegate()
+    engine.delegate = mock
+    /// 和 controller 一樣，先問是不是快速選字
+    func type(_ s: String) { for ch in s where !engine.handleVRSF(String(ch)) { engine.handleLetter(String(ch)) } }
+    type(","); checkEqual(engine.currentCandidates.count, 5, "`,` 有候選字")
+    type("r"); checkEqual(mock.commits, ["乙"], "`,` 之後照常快速選字")
+    for (cmd, signal) in [("re", HelperLink.Signal.reply), ("sh", .shell), ("mi", .chat)] {
+        type(",," + cmd)
+        checkEqual(engine.composing, ",," + cmd, ",,\(cmd) 照樣組字")
+        check(engine.currentCandidates.isEmpty, "命令中沒有候選字")
+        engine.handleSpace()
+        checkEqual(mock.helperRequests.last, signal, ",,\(cmd) 執行")
+    }
+    for cmd in ["v", "rl", "s", "f"] { type(",," + cmd); checkEqual(engine.composing, ",," + cmd, ",,\(cmd)"); engine.handleEscape() }
+    checkEqual(mock.commits.count, 1, "命令不會送出字")
+    type(",,"); engine.handleBackspace()
+    checkEqual(engine.currentCandidates.count, 5, "退回 `,` 時候選字回來")
+}
+
 /// 組字會取代選取的文字，所以 ,,AI 打完之前不能寫進文件
 func testRewriteKeepsSelection() {
     for s in [",", ",,", ",,a", ",,ai", ",,pin"] { check(InputEngine.keepsSelection(s), "\(s) 不寫進文件") }

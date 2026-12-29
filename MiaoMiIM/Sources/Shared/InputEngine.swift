@@ -146,7 +146,9 @@ final class InputEngine {
         // ,, command: second comma
         if _composing == "," && char == "," {
             _isInCommaCommand = true; _commaCommandBuffer = ""; _composing = ",,"
-            _notifyComposing(); return
+            // `,` 的候選字要清掉，否則命令裡的 V/R/S/F 會被當成快速選字
+            _currentCandidates = []
+            _notifyComposing(); _notifyCandidates(); return
         }
 
         // ,, command: collecting
@@ -237,7 +239,7 @@ final class InputEngine {
         if _isInCommaCommand {
             if _commaCommandBuffer.isEmpty {
                 _isInCommaCommand = false; _composing = ","
-                _notifyComposing()
+                _refreshCandidates(); _notifyComposing(); _notifyCandidates()
             } else {
                 _commaCommandBuffer = String(_commaCommandBuffer.dropLast())
                 _composing = ",," + _commaCommandBuffer; _notifyComposing()
@@ -628,7 +630,7 @@ final class InputEngine {
         if _isInCommaCommand {
             if _commaCommandBuffer.isEmpty {
                 _isInCommaCommand = false; _composing = ","
-                _notifyComposing()
+                _refreshCandidates(); _notifyComposing(); _notifyCandidates()
             } else {
                 _commaCommandBuffer = String(_commaCommandBuffer.dropLast())
                 _composing = ",," + _commaCommandBuffer; _notifyComposing()
