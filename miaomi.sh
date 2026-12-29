@@ -108,6 +108,8 @@ build_all() {
     wait $helper || err "小幫手編譯失敗"
 }
 
+is_adhoc() { codesign -dv "$1" 2>&1 | grep '^Signature=adhoc' >/dev/null; }
+
 do_install() {
     [ -d "$HELPER_APP" ] || err "請先執行 ./miaomi.sh build"
     [ -d "$IM_APP" ] || err "請先執行 ./miaomi.sh build"
@@ -126,13 +128,14 @@ do_install() {
 
     killall MiaoMiHelper 2>/dev/null && sleep 1
     mkdir -p "$HELPER_DIR"
+    # 臨時簽章的授權綁定程式雜湊，重編或換成憑證簽章後就失效，系統設定卻仍顯示已開啟。
+    # 新舊版只要有一個是臨時簽章就清掉舊授權，小幫手啟動時才會重新引導；前後都用憑證簽章的仍有效，不清。
+    local reauth=""
+    is_adhoc "$HELPER_DIR/MiaoMiHelper.app" && reauth=1
     rm -rf "$HELPER_DIR/MiaoMiHelper.app"
     cp -R "$HELPER_APP" "$HELPER_DIR/"
-    # 臨時簽章的授權綁定程式雜湊，重編後就失效，系統設定卻仍顯示已開啟。
-    # 清掉舊授權，小幫手啟動時才會重新引導；用憑證簽章的授權仍有效，不清。
-    local reauth=""
-    if codesign -dv "$HELPER_DIR/MiaoMiHelper.app" 2>&1 | grep -q '^Signature=adhoc'; then
-        reauth=1
+    is_adhoc "$HELPER_DIR/MiaoMiHelper.app" && reauth=1
+    if [ -n "$reauth" ]; then
         tccutil reset Accessibility "$HELPER_BUNDLE_ID" >/dev/null 2>&1 \
             || warn "無法清除舊的「$ACCESS_NAME」授權，請在系統設定手動移除喵米小幫手"
     fi
@@ -154,7 +157,7 @@ do_install() {
     fi
     [ -f "$USER_DIR/liu.cin" ] || [ -f "$USER_DIR/liu.bin" ] || warn "首次切換到喵米時會引導匯入 liu.cin 字表"
     if [ -n "$reauth" ]; then
-        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,AI 與 ,,CM 不能用"
+        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,AI、,,CM、,,SH 不能用"
     fi
 }
 
