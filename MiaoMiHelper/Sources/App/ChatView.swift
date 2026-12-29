@@ -18,6 +18,9 @@ struct ChatView: View {
                 }
                 .fixedSize()
                 .disabled(flow.state == .working)
+                // 不放在輸入框旁邊，會被當成送出
+                Button { flow.close() } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
+                    .buttonStyle(.plain).keyboardShortcut(.cancelAction).help("關閉").accessibilityLabel("關閉")
             }
             HStack(alignment: .center, spacing: 4) {
                 if let image = NSImage(contentsOfFile: "\(imageDir)/\(flow.face).png") {
@@ -31,14 +34,12 @@ struct ChatView: View {
                 }
                 Spacer(minLength: 0)
             }
-            HStack {
-                TextField("想聊什麼？", text: $flow.input)
-                    .softField(focused: typing)
-                    .focused($typing)
-                    .disabled(flow.state == .working)
-                    .onSubmit { flow.submit() }
-                Button("關閉") { flow.close() }.keyboardShortcut(.cancelAction)
-            }
+            TextField("想聊什麼？", text: $flow.input)
+                .softField(focused: typing)
+                .focused($typing)
+                .disabled(flow.state == .working)
+                .onSubmit { flow.submit() }
+            Text("按 Enter 送出，Esc 關閉").font(.caption)
             Text("她不記得上一句，也看不到你的檔案和螢幕。" + (flow.canSearch ? "會變動的事會上網查" : "\(flow.config.name(of: flow.config.source)) 不能上網查")).font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
