@@ -14,6 +14,23 @@ private func commit(_ code: String, _ engine: InputEngine) {
     engine.handleSpace()
 }
 
+func testCoachPraise() {
+    let engine = makeCountEngine(CodeCoach(counts: .init(hints: 20, adopted: 8))), mock = MockEngineDelegate()
+    engine.delegate = mock
+    commit("ab", engine)
+    check(mock.learned.isEmpty, "沒教過的不誇")
+    commit("abcd", engine); commit("abc", engine)
+    check(mock.learned.isEmpty, "還沒用最短碼不誇")
+    commit("ab", engine)
+    checkEqual(mock.learned, [.learned(text: "好", milestone: nil)], "改用短碼就誇")
+    commit("ab", engine)
+    checkEqual(mock.learned.count, 1, "只誇一次")
+    for ch in "abcd" { engine.handleLetter(String(ch)) }
+    engine.selectCandidate(at: 1); commit("xy", engine)
+    checkEqual(mock.learned.last, .learned(text: "號", milestone: 10), "第十次是里程碑")
+    checkEqual([1, 9, 10, 11, 50, 60, 100, 150, 200, 1000].compactMap(CodeCoach.milestone), [10, 50, 100, 200, 1000], "里程碑")
+}
+
 func testCoachCounts() {
     var saved: [CodeCoach.Counts] = []
     let coach = CodeCoach(counts: .init(hints: 5, adopted: 2), save: { saved.append($0) })

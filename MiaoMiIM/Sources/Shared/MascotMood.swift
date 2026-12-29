@@ -34,6 +34,32 @@ struct MascotMood {
         return [last + Self.idleAfter, last + Self.sleepAfter].first { $0 > t }
     }
 
+    /// 泡泡在貓娘的哪一邊
+    enum Side: CaseIterable {
+        case right, left, above, below
+        var isHorizontal: Bool { self == .right || self == .left }
+    }
+
+    /// 泡泡的位置：先放遠離選字窗的那一側，再試上下。不蓋住選字窗、不超出螢幕，都放不下回傳 nil。
+    static func bubble(_ size: CGSize, beside cat: CGRect, avoiding panel: CGRect, in bounds: CGRect,
+                       growUp: Bool) -> (frame: CGRect, side: Side)? {
+        let outward: Side = cat.midX >= panel.midX ? .right : .left
+        for side in [outward] + (growUp ? [.above, .below] : [.below, .above]) {
+            var f = CGRect(origin: .zero, size: size)
+            switch side {
+            case .right: f.origin = CGPoint(x: cat.maxX, y: cat.midY - size.height / 2)
+            case .left:  f.origin = CGPoint(x: cat.minX - size.width, y: cat.midY - size.height / 2)
+            case .above: f.origin = CGPoint(x: cat.midX - size.width / 2, y: cat.maxY)
+            case .below: f.origin = CGPoint(x: cat.midX - size.width / 2, y: cat.minY - size.height)
+            }
+            // 只沿著貓娘的邊移動，尾巴才會指向她
+            if side.isHorizontal { f.origin.y = max(bounds.minY, min(f.minY, bounds.maxY - size.height)) }
+            else { f.origin.x = max(bounds.minX, min(f.minX, bounds.maxX - size.width)) }
+            if bounds.contains(f), !f.intersects(panel) { return (f, side) }
+        }
+        return nil
+    }
+
     /// 放在選字窗右側，放不下改左側，兩側都放不下回傳 nil。
     /// `growUp`：與選字窗底部對齊向上延伸，否則與頂端對齊向下延伸。
     static func origin(beside panel: CGRect, size: CGFloat, in bounds: CGRect, growUp: Bool) -> CGPoint? {

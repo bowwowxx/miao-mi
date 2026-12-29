@@ -13,6 +13,15 @@ final class CodeCoach {
         var adopted = 0
     }
 
+    /// 送字後要告訴使用者的事
+    enum Lesson: Equatable {
+        case shorter(text: String, code: String)
+        /// 提示後改用短碼打出來；改用的總次數剛好到里程碑時附上次數
+        case learned(text: String, milestone: Int?)
+    }
+
+    static func milestone(_ n: Int) -> Int? { n == 10 || n == 50 || (n > 0 && n % 100 == 0) ? n : nil }
+
     private(set) var counts: Counts
     private var dirty = false
     private let save: (Counts) -> Void
@@ -27,21 +36,23 @@ final class CodeCoach {
         self.now = now
     }
 
-    /// 剛以 `typed` 送出 `text`。該提示時回傳較短的字碼。
-    func hint(for text: String, typed: String, in table: CINTable) -> String? {
+    /// 剛以 `typed` 送出 `text`。有更短的字碼就提示，剛學會就誇獎，都沒有回傳 nil。
+    func lesson(for text: String, typed: String, in table: CINTable) -> Lesson? {
+        var learned: Lesson?
         if let code = pending[text], code.count == typed.count, table.binLookup(typed).contains(text) {
             pending[text] = nil
             counts.adopted += 1
             dirty = true
+            learned = .learned(text: text, milestone: Self.milestone(counts.adopted))
         }
-        guard let shorter = table.shorterCode(for: text, typed: typed) else { return nil }
+        guard let shorter = table.shorterCode(for: text, typed: typed) else { return learned }
         let time = now()
         if let last = lastHinted[text], time.timeIntervalSince(last) < Self.repeatInterval { return nil }
         lastHinted[text] = time
         pending[text] = shorter
         counts.hints += 1
         dirty = true
-        return shorter
+        return .shorter(text: text, code: shorter)
     }
 
     /// 停用輸入法時呼叫；按鍵路徑只改記憶體

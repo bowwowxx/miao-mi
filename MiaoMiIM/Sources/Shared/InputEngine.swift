@@ -10,6 +10,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidClearComposing()
     func engineDidShowToast(_ text: String)
     func engineDidShowCodeHint(_ text: String, duration: Double)
+    func engineDidCoach(_ lesson: CodeCoach.Lesson)
     func engineDidDeleteBack()
     func engineDidPasteText(_ text: String)
     /// ,,AI／,,CM／,,SH：交給喵米小幫手
@@ -748,9 +749,9 @@ final class InputEngine {
         _notifyCandidates()
 
         if prefs.codeCoach, !typed.isEmpty,
-           let shorter = codeCoach.hint(for: text, typed: typed, in: cinTable) {
-            delegate?.engineDidShowCodeHint("\(text) → \(shorter)", duration: 1.5)
-            return
+           let lesson = codeCoach.lesson(for: text, typed: typed, in: cinTable) {
+            delegate?.engineDidCoach(lesson)
+            if case .shorter = lesson { return }
         }
         if text.count == 1 && prefs.showCodeHint && MemoryBudget.canAfford(MemoryBudget.reverseTable) {
             let codes = cinTable.reverseLookup(text)

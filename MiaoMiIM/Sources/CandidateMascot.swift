@@ -9,6 +9,7 @@ final class CandidateMascot {
     /// 選字窗關閉後的停留時間。每次送字都會關閉選字窗，立刻收掉會一直閃
     private static let lingerCursor: TimeInterval = 1.5
     private static let lingerFixed: TimeInterval = 20
+    private static let bubbleTime: TimeInterval = 2
 
     private lazy var images = Self.loadImages(dir: (Bundle.main.resourcePath ?? "") + "/mascot")
     private let imageView = NSImageView()
@@ -18,6 +19,10 @@ final class CandidateMascot {
     private var panelOpen = false
     private var shown = false
     private var hideAt: Date?
+    private let bubble = MascotBubble()
+    private var speech: (face: MascotMood.Face, until: Date)?
+    /// 最近一次貼著選字窗的位置，泡泡依此避開選字窗
+    private var spot: (panel: CGRect, bounds: CGRect, growUp: Bool)?
     /// 收起後，先前排入但還沒執行的顯示工作一律作廢
     private var generation = 0
 
@@ -74,14 +79,36 @@ final class CandidateMascot {
     func reposition(beside panel: CandidatePanel) {
         guard panelOpen, let screen = panel.effectiveScreen else { return }
         let bounds = panel.isFixedMode ? screen.frame : screen.visibleFrame
-        guard let origin = MascotMood.origin(beside: panel.frame, size: Self.size, in: bounds,
-                                             growUp: panel.isFixedMode || panel.isAboveCursor) else {
+        let growUp = panel.isFixedMode || panel.isAboveCursor
+        spot = (panel.frame, bounds, growUp)
+        guard let origin = MascotMood.origin(beside: panel.frame, size: Self.size, in: bounds, growUp: growUp) else {
             window.orderOut(nil)
+            bubble.hide()
             return
         }
         window.setFrameOrigin(origin)
         window.orderFront(nil)
         shown = true
+        if speech != nil { placeBubble() }
+    }
+
+    /// 用泡泡說一句話。貓娘不在場或泡泡放不下時改呼叫 `otherwise`
+    func say(_ lesson: CodeCoach.Lesson, otherwise: @escaping () -> Void) {
+        let gen = generation
+        DispatchQueue.main.async { [self] in
+            guard gen == generation else { return }
+            guard shown, window.isVisible else { otherwise(); return }
+            bubble.set(lesson)
+            guard placeBubble() else { speech = nil; otherwise(); return }
+            if case .learned = lesson { speech = (.combo, Date() + Self.bubbleTime) } else { speech = (.typing, Date() + Self.bubbleTime) }
+            refresh()
+        }
+    }
+
+    @discardableResult
+    private func placeBubble() -> Bool {
+        guard let spot else { return false }
+        return bubble.place(beside: window.frame, avoiding: spot.panel, in: spot.bounds, growUp: spot.growUp)
     }
 
     /// 選字窗關閉：稍後才收起
@@ -102,6 +129,8 @@ final class CandidateMascot {
         timer = nil
         hideAt = nil
         panelOpen = false
+        speech = nil
+        bubble.hide()
         if shown { window.orderOut(nil); shown = false }
     }
 
@@ -109,10 +138,13 @@ final class CandidateMascot {
         timer?.invalidate()
         timer = nil
         let now = Date()
+        if let s = speech, now >= s.until { speech = nil; bubble.hide() }
+        // 話沒說完不收起
+        let hideAt = hideAt.map { max($0, speech?.until ?? $0) }
         if let hideAt, now >= hideAt { dismiss(); return }
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        imageView.image = images?[still ? .idle : mood.face(at: now)]
-        guard let next = [hideAt, still ? nil : mood.nextChange(after: now)].compactMap({ $0 }).min() else { return }
+        imageView.image = images?[still ? .idle : speech?.face ?? mood.face(at: now)]
+        guard let next = [hideAt, speech?.until, still ? nil : mood.nextChange(after: now)].compactMap({ $0 }).min() else { return }
         timer = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSince(now) + 0.01, repeats: false) { [weak self] _ in
             self?.refresh()
         }

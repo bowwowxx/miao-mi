@@ -58,6 +58,31 @@ func testMascotPlacement() {
     check(true, "任何位置都不重疊、不超出螢幕")
 }
 
+func testMascotBubblePlacement() {
+    let size = CGSize(width: 150, height: 40), cat = CGSize(width: 56, height: 56)
+    for b in [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: -1000, y: 200, width: 1000, height: 800)] {
+        var sides: Set<MascotMood.Side> = []
+        for y in stride(from: b.minY, through: b.maxY - 30, by: 35) {
+            for x in stride(from: b.minX, through: b.maxX - 80, by: 20) {
+                for up in [false, true] {
+                    let panel = CGRect(x: x, y: y, width: 80, height: 30)
+                    guard let o = MascotMood.origin(beside: panel, size: 56, in: b, growUp: up) else { check(false, "貓娘放得下"); return }
+                    let c = CGRect(origin: o, size: cat)
+                    guard let s = MascotMood.bubble(size, beside: c, avoiding: panel, in: b, growUp: up) else { check(false, "泡泡放得下 \(panel)"); return }
+                    sides.insert(s.side)
+                    if !b.contains(s.frame) || s.frame.intersects(panel) || s.frame.intersects(c) { check(false, "泡泡重疊或超出螢幕 \(panel)"); return }
+                }
+            }
+        }
+        check(sides.count >= 3, "會依位置換邊")
+    }
+    let tight = CGRect(x: 0, y: 0, width: 140, height: 60)
+    check(MascotMood.bubble(size, beside: CGRect(x: 84, y: 0, width: 56, height: 56), avoiding: CGRect(x: 0, y: 0, width: 80, height: 30), in: tight, growUp: false) == nil, "放不下就不顯示")
+    checkEqual(MascotBubble.text(.shorter(text: "好", code: "ab")).string, "「好」打 ab 就好喔", "提示")
+    checkEqual(MascotBubble.text(.learned(text: "好", milestone: nil)).string, "「好」學會了！", "誇獎")
+    checkEqual(MascotBubble.text(.learned(text: "好", milestone: 50)).string, "已經改用短碼 50 次了！", "里程碑")
+}
+
 func testMascotImages() {
     let bundled = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().path + "/Resources/mascot"
     checkEqual(CandidateMascot.loadImages(dir: bundled)?.count, 4, "四張圖都載得到")

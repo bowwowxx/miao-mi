@@ -899,6 +899,14 @@ extension MiaoMiInputController: InputEngineDelegate {
         showCodeHintToast(text, duration: duration)
     }
 
+    /// 由貓娘說；她不在場時，提示改用小框，誇獎就省略
+    func engineDidCoach(_ lesson: CodeCoach.Lesson) {
+        CandidateMascot.shared.say(lesson) { [weak self] in
+            guard case .shorter(let text, let code) = lesson else { return }
+            self?.showCodeHintToast("\(text) → \(code)", duration: 1.5)
+        }
+    }
+
     func engineDidDeleteBack() {
         guard let client = engineClient else { return }
         let sel = client.selectedRange()
