@@ -13,7 +13,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("權限") {
-                LabeledContent("輔助使用") {
+                LabeledContent(AppConstants.accessibilityPermissionName) {
                     if trusted {
                         Label("已開啟", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else {

@@ -4,6 +4,11 @@
 
 喵米 fork 自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）；更早的變更見上游。
 
+## 未發佈
+
+### 修正
+- macOS 27 把「輔助使用」改名為「裝置控制和資料取用」：小幫手設定、說明分頁與安裝提示改用新名稱。
+
 ## [0.5.2]
 
 ### 新增

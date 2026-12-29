@@ -50,7 +50,7 @@ struct HelpTab: View {
 
                 guide("AI 改寫", icon: "wand.and.stars", steps: [
                     "選取文字後打 ,,AI + Space，預覽後按「替換」才會改",
-                    "需要開啟「喵米小幫手」（在家目錄的「應用程式」），並允許「輔助使用」",
+                    "需要開啟「喵米小幫手」（在家目錄的「應用程式」），並允許「\(AppConstants.accessibilityPermissionName)」",
                     "可用 Claude、Codex 或自架模型；前兩者會把選取的文字送到雲端",
                     "輸入法本身不連網，也不會讀取選取的文字",
                 ])
