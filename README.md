@@ -20,11 +20,19 @@ macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零第三方依賴。衍�
 
 | 選字窗與貓娘 | 拆碼教練 |
 |---|---|
-| <img src="docs/images/candidates.png" width="400" alt="選字窗旁的貓娘"> | <img src="docs/images/coach.png" width="400" alt="送字後提示較短的字碼"> |
+| <img src="docs/images/candidates.png" width="400" alt="選字窗旁的貓娘"> | <img src="docs/images/coach.png" width="400" alt="貓娘用對話泡泡教較短的字碼，學會了會誇獎"> |
 
 | `,,AI` 改寫 | `,,CM` commit 說明 |
 |---|---|
 | <img src="docs/images/rewrite.png" width="400" alt="AI 改寫的預覽視窗"> | <img src="docs/images/commit.png" width="400" alt="用中文寫 commit 說明"> |
+
+| `,,SH` 問指令 | `,,SH` 會改動的以紅字標示 |
+|---|---|
+| <img src="docs/images/shell.png" width="400" alt="用中文問，得到一行終端機指令"> | <img src="docs/images/shell-risk.png" width="400" alt="會刪除檔案的指令以紅字標示，要按 Command Enter 才貼上"> |
+
+| `,,RE` 幫我回 | `,,MI` 跟貓娘聊天 |
+|---|---|
+| <img src="docs/images/reply.png" width="400" alt="依重點寫出完整回覆"> | <img src="docs/images/chat.png" width="400" alt="貓娘用對話泡泡回答"> |
 
 圖中文字與字碼僅為示意。
 
@@ -112,6 +120,27 @@ GB10 也可以換成其他有 OpenAI 相容 API 的地端模型。連不到時�
 - `<pod>` 這種角括號要換成實際的名稱；問的時候直接說出名稱，就會幫你填好
 - 預設是 Mac 的寫法，要 Linux 的就在句子裡說「在 Linux」
 - 只看得到你打的那句話，不知道你有哪些檔案或叢集，名稱和位置說清楚會比較準
+
+### `,,RE` 幫我回
+
+1. 複製對方的訊息
+2. 點到要回覆的輸入框，打 `,,RE` 加空白
+3. 用中文說重點，按 Enter 寫出回覆，再按 Enter 貼上
+
+| 對方說 | 你說重點 | 寫出來的回覆 |
+|---|---|---|
+| 這次壓測的結果什麼時候會出來？主管在問 | 還在跑，跑完馬上跟他說 | 壓測還在跑，結果還沒出來，跑完我馬上跟你說。主管那邊再麻煩你先幫忙說一聲，謝謝！ |
+| Hi, could you share the test report by tomorrow noon? | 明天不行，週五下午給 | I’m afraid tomorrow won’t work. I can share the test report on Friday afternoon instead. |
+| 這週六可以來加班嗎？ | （留空） | 我看到了，晚點再回覆你。 |
+
+- 回覆的語言跟著對方，語氣可選一般、正式、輕鬆
+- 重點留空時只說看到了、晚點回，不替你答應或拒絕。AI 仍可能寫錯，貼上前請看一眼
+- 按 Enter 前不會送出任何內容；密碼管理工具標記為機密的內容不讀取
+
+### `,,MI` 跟貓娘聊天
+
+打 `,,MI` 加空白，問一句按 Enter，Esc 關閉。不需要開權限，只要設定好 AI 來源。
+她不記得上一句，不能上網，也看不到你的檔案、螢幕和時間，所以天氣、新聞答不了。
 
 ## 來源與授權
 
