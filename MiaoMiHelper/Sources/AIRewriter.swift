@@ -8,9 +8,10 @@ struct AIConfig: Codable, Equatable {
     var timeout: Double = 30
     /// 空字串＝自動尋找
     var claudePath = ""
-    var claudeModel = "sonnet"
+    /// 空字串＝照 Claude Code 目前的設定
+    var claudeModel = ""
     var codexPath = ""
-    /// 空字串＝用指令自己的預設模型
+    /// 空字串＝照 Codex 目前的設定
     var codexModel = ""
     /// 自架模型（OpenAI 相容 API）的顯示名稱與位址，例如 http://主機:8888/v1
     var localName = "GB10"
@@ -52,6 +53,28 @@ extension AIConfig {
         localName = try c.decodeIfPresent(String.self, forKey: .localName) ?? localName
         localURL = try c.decodeIfPresent(String.self, forKey: .localURL) ?? localURL
         localModel = try c.decodeIfPresent(String.self, forKey: .localModel) ?? localModel
+    }
+}
+
+/// 讀 Claude Code 與 Codex 自己的設定檔，只取模型名稱。讀不到就回傳空字串，由指令用內建預設
+enum CLISettings {
+    /// 測試時改到暫存資料夾
+    static var home = NSHomeDirectory()
+
+    static var claudeModel: String {
+        guard let data = FileManager.default.contents(atPath: home + "/.claude/settings.json"),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return "" }
+        return json["model"] as? String ?? ""
+    }
+
+    /// 只看第一個 [區段] 之前的 model，後面的屬於其他設定組
+    static var codexModel: String {
+        guard let text = try? String(contentsOfFile: home + "/.codex/config.toml", encoding: .utf8) else { return "" }
+        for line in text.split(whereSeparator: \.isNewline).map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("[") { break }
+            if let m = line.wholeMatch(of: #/model\s*=\s*["']([^"']*)["']\s*(#.*)?/#) { return String(m.1) }
+        }
+        return ""
     }
 }
 
@@ -118,11 +141,13 @@ enum AIRewriter {
         switch config.source {
         case .claude:
             var args = ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--safe-mode", "--system-prompt", prompt]
-            if !config.claudeModel.isEmpty { args += ["--model", config.claudeModel] }
+            let model = config.claudeModel.isEmpty ? CLISettings.claudeModel : config.claudeModel
+            if !model.isEmpty { args += ["--model", model] }
             return runCommand("claude", config.claudePath, args, text, config.timeout, finish)
         case .codex:
             var args = ["exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "--ignore-user-config", "--color", "never"]
-            if !config.codexModel.isEmpty { args += ["-m", config.codexModel] }
+            let model = config.codexModel.isEmpty ? CLISettings.codexModel : config.codexModel
+            if !model.isEmpty { args += ["-m", model] }
             return runCommand("codex", config.codexPath, args + [prompt + "文字在 stdin。"], text, config.timeout, finish)
         case .local:
             return request(prompt, text, config, session, finish)

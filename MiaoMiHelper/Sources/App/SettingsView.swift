@@ -35,6 +35,10 @@ struct SettingsView: View {
                         TextField("位址", text: $config.localURL, prompt: Text("http://主機:8888/v1"))
                         TextField("模型", text: $config.localModel)
                     } else {
+                        TextField("模型", text: config.source == .claude ? $config.claudeModel : $config.codexModel,
+                                  prompt: Text(followed.isEmpty ? "預設" : followed))
+                        Text("自動讀取 \(config.source == .claude ? "Claude Code" : "Codex") 目前的設定；想固定用某個模型再填。")
+                            .font(.caption).foregroundStyle(.secondary)
                         Text("選取的文字會送到 \(config.source == .claude ? "Anthropic" : "OpenAI")。需要先安裝並登入 \(config.source.rawValue) 指令。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -50,7 +54,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 430)
+        .frame(width: 440, height: 490)
         .onAppear(perform: load)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in load() }
         .onReceive(tick) { _ in trusted = AXIsProcessTrusted() }
@@ -59,6 +63,9 @@ struct SettingsView: View {
             try? atLogin ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
         }
     }
+
+    /// 留空時實際會用的模型
+    private var followed: String { config.source == .claude ? CLISettings.claudeModel : CLISettings.codexModel }
 
     private func load() {
         if let c = try? AIConfig.load(path: configPath) { config = c; broken = false } else { broken = true }

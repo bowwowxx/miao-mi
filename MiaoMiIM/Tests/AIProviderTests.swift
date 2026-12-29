@@ -38,6 +38,29 @@ func testAIConfig() {
     check((try? AIConfig.load(path: path)) == nil, "壞檔要回報，不當成預設值")
 }
 
+func testAIFollowsCLIModel() {
+    let old = CLISettings.home, home = makeTestDir()
+    CLISettings.home = home
+    defer { CLISettings.home = old }
+    let args = script(#"echo "$@""#)
+    var c = AIConfig(source: .claude, claudePath: args), x = AIConfig(source: .codex, codexPath: args)
+    func out(_ c: AIConfig) -> String { if case .success(let s)? = run(c) { return s }; return "失敗" }
+    check(!out(c).contains("--model") && !out(x).contains(" -m "), "沒有設定檔時不指定模型")
+
+    for d in ["/.claude", "/.codex"] { try! FileManager.default.createDirectory(atPath: home + d, withIntermediateDirectories: true) }
+    let claude = home + "/.claude/settings.json", codex = home + "/.codex/config.toml"
+    try! #"{"model":"opus"}"#.write(toFile: claude, atomically: true, encoding: .utf8)
+    try! "# model = \"舊的\"\nmodel_provider = \"p\"\nmodel = \"m-1\" # 註解\n[profiles.a]\nmodel = \"m-2\"\n".write(toFile: codex, atomically: true, encoding: .utf8)
+    check(out(c).contains("--model opus"), "留空時照 Claude Code 的模型")
+    check(out(x).contains("-m m-1"), "留空時照 Codex 的模型，不拿其他設定組的")
+    c.claudeModel = "haiku"; x.codexModel = "m-3"
+    check(out(c).contains("--model haiku") && out(x).contains("-m m-3"), "有填就用填的")
+
+    try! "{壞".write(toFile: claude, atomically: true, encoding: .utf8)
+    try! "[profiles.a]\nmodel = \"m-2\"\n".write(toFile: codex, atomically: true, encoding: .utf8)
+    checkEqual(CLISettings.claudeModel + CLISettings.codexModel, "", "壞檔或沒寫模型就不指定")
+}
+
 func testAIFindCommand() {
     let dir = makeTestDir(), real = script("true")
     try! FileManager.default.createSymbolicLink(atPath: dir + "/claude", withDestinationPath: real)

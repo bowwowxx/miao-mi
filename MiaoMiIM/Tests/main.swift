@@ -3,6 +3,7 @@ import Foundation
 // 必須在任何測試之前執行：所有資料一律寫進隨機暫存資料夾，不碰使用者的真實資料
 let testDataRoot = NSTemporaryDirectory() + "miaomi_tests_\(UUID().uuidString)"
 AppConstants.dataRootOverride = testDataRoot
+CLISettings.home = makeTestDir()
 
 // Minimal test harness
 var passed = 0
@@ -633,6 +634,7 @@ testClipboardSnapshot()
 testHelperLink()
 testHelperLinkStaleSocket()
 testAIConfig()
+testAIFollowsCLIModel()
 testAIFindCommand()
 testAIProcess()
 testAIProcessCancel()
