@@ -55,7 +55,7 @@ cd miao-mi
 2. 系統設定 → 鍵盤 → 輸入方式 → ＋ → 繁體中文 → 喵米
 3. 切換到喵米，依畫面匯入 `liu.cin`（之後可從選單的「喵米設定⋯」匯入）
 
-<p align="center"><img src="docs/images/install.png" width="760" alt="左：安裝完成的畫面；右：喵米小幫手的輔助使用顯示已開啟"></p>
+<p align="center"><img src="docs/images/install.png" width="760" alt="左：安裝完成的畫面；右：喵米小幫手的權限顯示已開啟"></p>
 
 | 要開的 | 位置 | 用途 |
 |---|---|---|
