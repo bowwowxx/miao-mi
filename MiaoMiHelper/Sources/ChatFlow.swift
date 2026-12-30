@@ -1,6 +1,6 @@
 import Foundation
 
-/// ,,MI：跟貓娘一問一答。不貼上任何東西，所以不需要權限；不記得上一句，也不留紀錄。只在主執行緒使用。
+/// ,,SAY：跟貓娘一問一答。不貼上任何東西，所以不需要權限；不記得上一句，也不留紀錄。只在主執行緒使用。
 final class ChatFlow: ObservableObject {
     enum State: Equatable { case closed, ready, working, answered(String), failed(AIError) }
 
@@ -14,12 +14,12 @@ final class ChatFlow: ObservableObject {
     var onClose: () -> Void = {}
 
     private let configPath: String
-    private let ask: RewriteFlow.Rewrite
+    private let ask: AskAI
     private var job: AIJob?
     /// 關閉或重問後，晚到的結果以此辨識並丟棄
     private var round = 0
 
-    init(configPath: String, ask: @escaping RewriteFlow.Rewrite) {
+    init(configPath: String, ask: @escaping AskAI) {
         self.configPath = configPath
         self.ask = ask
     }

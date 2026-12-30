@@ -13,7 +13,7 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidCoach(_ lesson: CodeCoach.Lesson)
     func engineDidDeleteBack()
     func engineDidPasteText(_ text: String)
-    /// ,,AI／,,CM／,,SH／,,RE／,,MI：交給喵米小幫手
+    /// ,,AI／,,CM／,,SH／,,SAY：交給喵米小幫手
     func engineDidRequestHelper(_ signal: HelperLink.Signal)
 }
 
@@ -463,7 +463,7 @@ final class InputEngine {
 
     // MARK: - ,, Command
 
-    /// 組字會取代選取的文字。有選取時，`,` 與 `,,` 指令打到一半不可寫進文件，`,,AI` 才拿得到選取內容
+    /// 組字會取代選取的文字。有選取時，`,` 與 `,,` 指令打到一半不可寫進文件，否則選取的文字會消失
     static func keepsSelection(_ composing: String) -> Bool {
         composing == "," || composing.hasPrefix(",,")
     }
@@ -478,8 +478,7 @@ final class InputEngine {
         ]
         if cmd == "cm" { delegate?.engineDidRequestHelper(.commit); return }
         if cmd == "sh" { delegate?.engineDidRequestHelper(.shell); return }
-        if cmd == "re" { delegate?.engineDidRequestHelper(.reply); return }
-        if cmd == "mi" { delegate?.engineDidRequestHelper(.chat); return }
+        if cmd == "say" { delegate?.engineDidRequestHelper(.chat); return }
         if cmd == "ai" { delegate?.engineDidRequestHelper(.rewrite); return }
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
         if cmd == "pin" {
@@ -541,11 +540,10 @@ final class InputEngine {
             • ,,ZH 注音查碼  ,,TO 同音字
             • ,,RL 重載字表
             • ,,PIN 固定同碼字排序  ,,UNPINx 解除
-            • ,,AI 改寫選取的文字（需開啟喵米小幫手）
+            • ,,AI 修飾文句，可反覆修改；先複製文字會自動帶入（需開啟喵米小幫手）
             • ,,CM 用中文寫 commit 說明，轉成英文貼上
             • ,,SH 用中文問一行終端機指令，只貼上、不執行
-            • ,,RE 先複製對方的訊息，再幫您寫回覆，只貼上、不送出
-            • ,,MI 跟貓娘聊天
+            • ,,SAY 跟貓娘聊天
             • ,,C 顯示目前模式
             • ,,H 顯示本說明
 

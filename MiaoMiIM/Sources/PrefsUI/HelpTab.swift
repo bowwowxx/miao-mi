@@ -49,17 +49,18 @@ struct HelpTab: View {
                     "可在「外觀」分頁關閉",
                 ])
 
-                guide("AI 改寫", icon: "wand.and.stars", steps: [
-                    "選取文字後打 ,,AI + Space，預覽後按「替換」才會改",
-                    "需要開啟「喵米小幫手」（在家目錄的「應用程式」），並允許「\(AppConstants.accessibilityPermissionName)」",
-                    "可用 Claude、Codex 或自架模型；前兩者會把選取的文字送到雲端",
-                    "輸入法本身不連網，也不會讀取選取的文字",
+                guide("修飾文句", icon: "wand.and.stars", steps: [
+                    "打 ,,AI + Space 開啟視窗；先複製文字的話會自動帶入，同一份只帶入一次",
+                    "按 ⌘Enter 送出，上面是舊的、下面是 AI 修好的；下面可以再改、再送出，上面留著給您選字複製",
+                    "改好後按下面文字框右上角的圖示複製全文，或選取要的部分複製，再自己貼上；關閉視窗後內容就清掉",
+                    "可用 Claude、Codex 或自架模型；前兩者會把文字送到雲端，按送出前不會送出任何內容",
+                    "需要開啟「喵米小幫手」（在家目錄的「應用程式」）；輸入法本身不連網",
                 ])
 
                 guide("寫 commit 說明", icon: "arrow.triangle.branch", steps: [
                     "在終端機打 ,,CM + Space，用中文說改了什麼，按 Enter",
                     "AI 寫成一行英文，Enter 貼上說明，⌘Enter 貼上整行 git commit -am",
-                    "只會貼上，不會執行；和 AI 改寫共用小幫手與 AI 來源",
+                    "只會貼上，不會執行；要允許小幫手使用「\(AppConstants.accessibilityPermissionName)」",
                 ])
 
                 guide("用中文問指令", icon: "terminal", steps: [
@@ -69,15 +70,8 @@ struct HelpTab: View {
                     "預設是 Mac 的寫法，要 Linux 的就說「在 Linux」",
                 ])
 
-                guide("幫我回", icon: "arrowshape.turn.up.left", steps: [
-                    "複製對方的訊息，點到要回覆的輸入框，打 ,,RE + Space",
-                    "用中文說重點（可留空），按 Enter 寫出回覆，再按 Enter 貼上；只貼上，不會送出",
-                    "可選一般、正式、輕鬆；回覆的語言跟著對方",
-                    "按 Enter 前不會送出任何內容；密碼管理工具標記為機密的內容不讀取",
-                ])
-
                 guide("跟貓娘聊天", icon: "bubble.left", steps: [
-                    "打 ,,MI + Space，輸入一句話按 Enter，Esc 關閉",
+                    "打 ,,SAY + Space，輸入一句話按 Enter，Esc 關閉",
                     "用 Claude 或 Codex 時，店家、天氣這類會變動的事會上網查，要等久一點；GB10 不能查",
                     "問的內容會成為搜尋關鍵字，不要打機密資料；她不記得上一句，也看不到檔案和螢幕",
                 ])
@@ -144,11 +138,10 @@ struct HelpTab: View {
                     (",,ZH", "注音查碼"),
                     (",,TO", "同音字查詢模式"),
                     (",,RL", "重載字表＋擴充表"),
-                    (",,AI", "改寫選取的文字"),
+                    (",,AI", "修飾文句，可反覆修改"),
                     (",,CM", "用中文寫 commit 說明，轉成英文"),
                     (",,SH", "用中文問一行終端機指令"),
-                    (",,RE", "幫忙回覆剛複製的訊息"),
-                    (",,MI", "跟貓娘聊天"),
+                    (",,SAY", "跟貓娘聊天"),
                     (",,PIN", "固定同碼字排序"),
                     (",,UNPINx", "解除碼 x 的固定排序"),
                     (",,C", "顯示當前模式"),

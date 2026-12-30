@@ -9,7 +9,7 @@ private final class PreviewPanel: NSPanel {
 final class HelperApp: NSObject, NSApplicationDelegate {
     private static let access = SystemTextAccess()
     private let configPath = AppConstants.sharedDir + "/ai.json"
-    private lazy var flow = RewriteFlow(text: Self.access, configPath: configPath) {
+    private lazy var flow = RewriteFlow(configPath: configPath) {
         AIRewriter.run(.rewrite, $0, config: $1, completion: $2)
     }
     private lazy var commitFlow = CommitFlow(text: Self.access, configPath: configPath) {
@@ -18,17 +18,11 @@ final class HelperApp: NSObject, NSApplicationDelegate {
     private lazy var shellFlow = CommitFlow(text: Self.access, configPath: configPath, command: ",,SH", clean: ShellAnswer.clean) {
         AIRewriter.run(.shell, $0, config: $1, completion: $2)
     }
-    private let draft = ReplyDraft()
-    private lazy var replyFlow = CommitFlow(text: Self.access, configPath: configPath, command: ",,RE", clean: ReplyDraft.clean,
-                                            compose: { [draft] in draft.compose($0) }) {
-        AIRewriter.run(.reply, $0, config: $1, completion: $2)
-    }
     private lazy var chatFlow = ChatFlow(configPath: configPath) { AIRewriter.run(.chat, $0, config: $1, completion: $2) }
     private var server: HelperServer?
-    private lazy var preview = Self.makePanel(PreviewView(flow: flow))
+    private lazy var rewritePanel = Self.makePanel(RewriteView(flow: flow), resizable: NSSize(width: 720, height: 640))
     private lazy var commitPanel = Self.makePanel(CommitView(flow: commitFlow))
     private lazy var shellPanel = Self.makePanel(ShellView(flow: shellFlow))
-    private lazy var replyPanel = Self.makePanel(ReplyView(flow: replyFlow, draft: draft))
     private lazy var chatPanel = Self.makePanel(ChatView(flow: chatFlow))
     private var settings: NSWindow?
     private var notice: NSPanel?
@@ -41,10 +35,8 @@ final class HelperApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.makeMenu()
-        flow.onOpen = { [weak self] in self?.open(\.preview) }
-        flow.onClose = { [weak self] in self?.preview.orderOut(nil) }
-        flow.onNotice = { [weak self] in self?.show($0) }
-        flow.onNeedsPermission = { [weak self] in self?.openSettings() }
+        flow.onOpen = { [weak self] in self?.open(\.rewritePanel) }
+        flow.onClose = { [weak self] in self?.rewritePanel.orderOut(nil) }
         commitFlow.onOpen = { [weak self] in self?.open(\.commitPanel) }
         commitFlow.onClose = { [weak self] in self?.commitPanel.orderOut(nil) }
         commitFlow.onNotice = { [weak self] in self?.show($0) }
@@ -53,27 +45,17 @@ final class HelperApp: NSObject, NSApplicationDelegate {
         shellFlow.onClose = { [weak self] in self?.shellPanel.orderOut(nil) }
         shellFlow.onNotice = { [weak self] in self?.show($0) }
         shellFlow.onNeedsPermission = { [weak self] in self?.openSettings() }
-        replyFlow.onOpen = { [weak self] in
-            guard let self else { return }
-            if draft.load(from: .general) { open(\.replyPanel) } else {
-                replyFlow.cancel()
-                show("先複製對方的訊息，再打 ,,RE")
-            }
-        }
-        replyFlow.onClose = { [weak self] in self?.replyPanel.orderOut(nil); self?.draft.clear() }
-        replyFlow.onNotice = { [weak self] in self?.show($0) }
-        replyFlow.onNeedsPermission = { [weak self] in self?.openSettings() }
         chatFlow.onOpen = { [weak self] in self?.open(\.chatPanel) }
         chatFlow.onClose = { [weak self] in self?.chatPanel.orderOut(nil) }
         let server = HelperServer(path: HelperLink.socketPath) { [weak self] signal in
             // 一次只開一個視窗
-            guard let self, flow.state == .idle, commitFlow.state == .idle, shellFlow.state == .idle,
-                  replyFlow.state == .idle, chatFlow.state == .closed else { return }
+            guard let self, commitFlow.state == .idle, shellFlow.state == .idle, chatFlow.state == .closed else { return }
+            // 這個視窗常會開著一陣子，要說明為什麼別的指令沒反應
+            if signal != .rewrite, flow.state != .closed { show("請先關閉「修飾文句」視窗"); return }
             switch signal {
             case .rewrite: flow.begin()
             case .commit:  commitFlow.begin()
             case .shell:   shellFlow.begin()
-            case .reply:   replyFlow.begin()
             case .chat:    chatFlow.begin()
             }
         }
@@ -89,15 +71,14 @@ final class HelperApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        flow.cancel()
+        flow.close()
         commitFlow.cancel()
         shellFlow.cancel()
-        replyFlow.cancel()
         chatFlow.close()
         server?.stop()
     }
 
-    private static func makePanel(_ view: some View) -> PreviewPanel {
+    private static func makePanel(_ view: some View, resizable size: NSSize? = nil) -> PreviewPanel {
         let p = PreviewPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
                              backing: .buffered, defer: false)
         p.titleVisibility = .hidden
@@ -108,14 +89,18 @@ final class HelperApp: NSObject, NSApplicationDelegate {
         p.level = .floating
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let host = NSHostingController(rootView: view)
-        host.sizingOptions = .preferredContentSize
+        host.sizingOptions = size == nil ? .preferredContentSize : .minSize
         host.safeAreaRegions = []   // 標題列是透明的，不必在上方留空
         p.contentViewController = host
+        if let size {
+            p.styleMask.insert(.resizable)
+            p.setContentSize(size)
+        }
         return p
     }
 
     private func open(_ panel: KeyPath<HelperApp, PreviewPanel>) {
-        self[keyPath: panel].center()
+        if !self[keyPath: panel].isVisible { self[keyPath: panel].center() }
         self[keyPath: panel].makeKeyAndOrderFront(nil)
     }
 

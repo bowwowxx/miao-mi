@@ -1,96 +1,99 @@
-import Foundation
+import AppKit
 
 final class FakeText: TextAccess {
-    var current: Result<TextSelection, TextAccessError> = .success(.init(pid: 1, text: "原文"))
+    var current: Result<pid_t, TextAccessError> = .success(1)
     var pasted: [String] = [], clipboard: [String] = []
-    func read(_ done: @escaping (Result<TextSelection, TextAccessError>) -> Void) { done(current) }
-    func target(_ done: @escaping (Result<pid_t, TextAccessError>) -> Void) { done(current.map(\.pid)) }
+    func target(_ done: @escaping (Result<pid_t, TextAccessError>) -> Void) { done(current) }
     func paste(_ text: String) { pasted.append(text) }
     func copyToClipboard(_ text: String) { clipboard.append(text) }
 }
 
-private func makeFlow(_ text: FakeText, _ config: AIConfig = AIConfig()) -> (RewriteFlow, () -> [(String, AISource)], (Result<String, AIError>) -> Void) {
-    var calls: [(String, AISource)] = [], reply: ((Result<String, AIError>) -> Void)?
-    let path = makeTestDir() + "/ai.json"
-    try! config.save(path: path)
-    let flow = RewriteFlow(text: text, configPath: path) { input, config, done in
-        calls.append((input, config.source)); reply = done; return nil
+private final class Bench {
+    let pb = NSPasteboard(name: .init("miaomi-test-" + UUID().uuidString)), path = makeTestDir() + "/ai.json"
+    var sent: [(String, AISource)] = [], reply: ((Result<String, AIError>) -> Void)?, opened = 0, closed = 0
+    lazy var flow = RewriteFlow(configPath: path, pasteboard: pb) { [unowned self] s, c, done in sent.append((s, c.source)); reply = done; return nil }
+
+    init(_ config: AIConfig = AIConfig()) {
+        try! config.save(path: path)
+        pb.clearContents()
+        flow.onOpen = { [unowned self] in opened += 1 }
+        flow.onClose = { [unowned self] in closed += 1 }
     }
-    return (flow, { calls }, { reply?($0) })
+    deinit { pb.releaseGlobally() }
+
+    func copy(_ s: String) { pb.clearContents(); pb.setString(s, forType: .string) }
 }
 
-func testRewriteFlowAccept() {
-    let text = FakeText(), (flow, calls, reply) = makeFlow(text)
-    var closed = 0
-    flow.onClose = { closed += 1 }
+func testRewriteFlowClipboard() {
+    let b = Bench(), flow = b.flow
     flow.begin()
-    checkEqual(flow.state, .working, "處理中")
-    checkEqual(calls().map(\.0), ["原文"], "送出選取的文字")
-    flow.accept()
-    checkEqual(closed, 0, "還沒有結果時不能確認")
-    reply(.success("改好"))
-    checkEqual(flow.state, .result("改好"), "顯示結果")
-    check(text.pasted.isEmpty, "確認前不動原文")
-    flow.accept()
-    checkEqual(closed, 1, "先關閉預覽")
-    checkEqual(text.pasted, ["改好"], "確認後才替換")
-    check(text.clipboard.isEmpty, "不動剪貼簿")
-    checkEqual(flow.state, .idle, "回到待命")
+    check(flow.state == .editing && flow.old.isEmpty && b.opened == 1, "沒有複製就開空白視窗")
+    flow.submit(); check(b.sent.isEmpty, "空白不送出")
+    flow.close()
+    b.copy(" \n"); flow.begin(); checkEqual(flow.old, "", "只有空白不帶入"); flow.close()
+    b.copy("第一份"); flow.begin()
+    check(flow.old == "第一份" && flow.new.isEmpty && b.sent.isEmpty, "帶入上框，但不自動送出")
+    flow.old = "改到一半"; b.copy("別的"); flow.begin()
+    check(flow.old == "改到一半" && b.opened == 4, "開著時再打 ,,AI 只叫回視窗，不動文字")
+    flow.close(); flow.begin()
+    checkEqual(flow.old, "別的", "開著時另外複製的，下次帶入")
+    flow.close(); flow.begin(); checkEqual(flow.old, "", "同一份只帶入一次")
+    flow.new = "完成的文字"; flow.copy(flow.new); flow.new = "又改了"
+    checkEqual(b.pb.string(forType: .string), "完成的文字", "複製全文")
+    flow.close(); flow.begin(); checkEqual(flow.old, "", "用圖示複製的成品不會又帶進來")
+    flow.new = "前面，選取的部分"; b.copy("選取的部分")
+    flow.close(); flow.begin(); checkEqual(flow.old, "", "選取複製的成品也不會")
+    flow.close()
+    let secret = NSPasteboardItem()
+    secret.setString("密碼", forType: .string); secret.setString("", forType: .init("org.nspasteboard.ConcealedType"))
+    b.pb.clearContents(); b.pb.writeObjects([secret])
+    flow.begin(); checkEqual(flow.old, "", "標記為機密的不讀")
 }
 
-func testRewriteFlowTargetChanged() {
-    let changed: [Result<TextSelection, TextAccessError>] = [
-        .success(.init(pid: 2, text: "原文")), .success(.init(pid: 1, text: "別的")), .failure(.noSelection),
-    ]
-    for now in changed {
-        let text = FakeText(), (flow, _, reply) = makeFlow(text)
-        var notice = ""
-        flow.onNotice = { notice = $0 }
-        flow.begin(); reply(.success("改好"))
-        text.current = now
-        flow.accept()
-        check(text.pasted.isEmpty, "app 或選取變了就不貼上")
-        checkEqual(text.clipboard, ["改好"], "改放剪貼簿")
-        check(notice.contains("剪貼簿"), "有提示")
-    }
+func testRewriteFlowRounds() {
+    let b = Bench(), flow = b.flow
+    flow.begin(); flow.old = "原文"; flow.tone = .formal
+    flow.submit(); flow.submit()
+    check(b.sent.count == 1 && flow.state == .working, "處理中不重複送")
+    check(b.sent[0].0.contains("正式") && b.sent[0].0.hasSuffix("原文"), "帶語氣，文字放最後")
+    b.reply?(.success("第一版\n第二行\n"))
+    check(flow.state == .editing && flow.old == "原文" && flow.new == "第一版\n第二行", "上面是舊的，下面是新的，保留多行")
+    flow.new = "第一版，我改過"; flow.submit()
+    check(b.sent.count == 2 && b.sent[1].0.hasSuffix("第一版，我改過"), "改過下框再送")
+    b.reply?(.success("第二版"))
+    check(flow.old == "原文" && flow.new == "第二版", "再送只送下框，上框不動")
+    flow.new = " "; flow.submit(); checkEqual(b.sent.count, 2, "下框清成空白就不送，不會改送上框")
+    checkEqual(b.closed, 0, "不會自己關閉")
+    flow.clear(); check(flow.old.isEmpty && flow.new.isEmpty && !flow.polished, "清空兩框，從頭開始")
+    flow.old = "```\ncode\n```"; flow.submit(); b.reply?(.success("```\ncode\n```"))
+    checkEqual(flow.new, "```\ncode\n```", "原文就是程式碼區塊時保留")
 }
 
-func testRewriteFlowCancel() {
-    let text = FakeText(), (flow, calls, reply) = makeFlow(text)
-    flow.begin(); flow.begin()
-    checkEqual(calls().count, 1, "進行中不重複開始")
-    flow.cancel()
-    reply(.success("太晚了"))
-    checkEqual(flow.state, .idle, "取消後忽略晚到的結果")
-    check(text.pasted.isEmpty && text.clipboard.isEmpty, "取消不動任何東西")
-    flow.begin()
-    checkEqual(calls().count, 2, "取消後可以再開始")
+func testRewriteFlowStopAndClose() {
+    let b = Bench(), flow = b.flow
+    flow.begin(); flow.old = "原文"; flow.submit()
+    flow.clear(); checkEqual(flow.old, "原文", "處理中不能清空")
+    flow.stop(); b.reply?(.success("晚到"))
+    check(flow.state == .editing && flow.old == "原文" && flow.new.isEmpty, "停止後文字不變，忽略晚到的結果")
+    flow.submit(); flow.close(); b.reply?(.success("晚到"))
+    check(flow.state == .closed && flow.old.isEmpty && flow.new.isEmpty && b.closed == 1, "關閉後不留內容")
 }
 
 func testRewriteFlowErrors() {
-    let text = FakeText(), (flow, calls, reply) = makeFlow(text, AIConfig(source: .local))
-    var notice = "", access = 0
-    flow.onNotice = { notice = $0 }; flow.onNeedsPermission = { access += 1 }
-    text.current = .failure(.noSelection)
-    flow.begin()
-    check(!notice.isEmpty && calls().isEmpty && flow.state == .idle, "沒選文字只提示")
-    text.current = .failure(.noPermission)
-    flow.begin()
-    checkEqual(access, 1, "沒有權限時引導開啟")
-    text.current = .success(.init(pid: 1, text: "原文"))
-    flow.begin(); reply(.failure(.unreachable("GB10")))
-    checkEqual(flow.state, .failed(.unreachable("GB10")), "連不到就停下")
-    checkEqual(calls().map(\.1), [.local], "不自動改用雲端")
-    flow.use(.claude)
-    checkEqual(calls().map(\.1), [.local, .claude], "手動換來源後重試")
-    checkEqual((try? AIConfig.load(path: flow.configPath))?.source, .claude, "記住選擇")
-    reply(.success("好"))
-    flow.retry()
-    checkEqual(calls().count, 3, "重試")
-    flow.cancel()
-    try! "{壞".write(toFile: flow.configPath, atomically: true, encoding: .utf8)
-    flow.begin()
-    checkEqual(flow.state, .failed(.failed("設定檔 ai.json 格式錯誤")), "設定檔壞掉要說明")
-    flow.use(.codex)
-    checkEqual(try? String(contentsOfFile: flow.configPath, encoding: .utf8), "{壞", "不覆蓋壞掉的設定檔")
+    let b = Bench(AIConfig(source: .local)), flow = b.flow
+    flow.begin(); flow.old = "原文"; flow.submit(); b.reply?(.success("結果")); flow.submit()
+    b.reply?(.failure(.unreachable("GB10")))
+    check(flow.state == .failed(.unreachable("GB10")) && flow.old == "原文" && flow.new == "結果", "失敗時兩框都不變")
+    checkEqual(b.sent.map(\.1), [.local, .local], "不自動改用雲端")
+    flow.use(.claude); checkEqual(b.sent.count, 2, "換來源不會自動送出")
+    checkEqual((try? AIConfig.load(path: b.path))?.source, .claude, "記住選擇")
+    flow.submit(); checkEqual(b.sent.map(\.1), [.local, .local, .claude], "失敗後可以直接重送")
+    b.reply?(.success("\u{1b}")); check(flow.state == .failed(.empty) && flow.new == "結果", "空的結果不會清掉文字")
+    try! "{壞".write(toFile: b.path, atomically: true, encoding: .utf8)
+    flow.submit(); checkEqual(flow.state, .failed(.failed("設定檔 ai.json 格式錯誤")), "設定檔壞掉要說明")
+    flow.use(.codex); checkEqual(try? String(contentsOfFile: b.path, encoding: .utf8), "{壞", "不覆蓋壞掉的設定檔")
+}
+
+func testPlainText() {
+    checkEqual(PlainText.clean("```\n好的\r\n\t👨‍👩‍👧\u{1b}\n```\n"), "好的\n\t👨‍👩‍👧", "去掉程式碼區塊與控制字元，保留換行、Tab 與表情")
 }

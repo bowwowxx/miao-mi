@@ -22,7 +22,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Text("讀取與替換選取的文字時需要。").font(.caption).foregroundStyle(.secondary)
+                Text(",,CM 與 ,,SH 貼上結果時需要。").font(.caption).foregroundStyle(.secondary)
             }
             Section("AI 來源") {
                 if broken {
@@ -39,7 +39,7 @@ struct SettingsView: View {
                                   prompt: Text(followed.isEmpty ? "預設" : followed))
                         Text("自動讀取 \(config.source == .claude ? "Claude Code" : "Codex") 目前的設定；想固定用某個模型再填。")
                             .font(.caption).foregroundStyle(.secondary)
-                        Text("選取的文字會送到 \(config.source == .claude ? "Anthropic" : "OpenAI")。需要先安裝並登入 \(config.source.rawValue) 指令。")
+                        Text("送出的文字會送到 \(config.source == .claude ? "Anthropic" : "OpenAI")。需要先安裝並登入 \(config.source.rawValue) 指令。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

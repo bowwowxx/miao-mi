@@ -49,7 +49,7 @@ func testShellFlow() {
     flow.onNotice = { notice = $0 }
     text.current = .failure(.secureInput); flow.begin()
     check(notice.contains(",,SH"), "提示用自己的指令名稱")
-    text.current = .success(.init(pid: 1, text: "")); flow.begin()
+    text.current = .success(1); flow.begin()
     flow.input = "列出檔案"; flow.submit(); reply?(.success("? 不清楚"))
     checkEqual(flow.state, .failed(.noCommand("不清楚")), "AI 說做不到就顯示原因")
     flow.submit(); reply?(.success("```\nls -la\n```\n列出檔案\n"))

@@ -62,7 +62,7 @@ func testCommitFlowGuards() {
     text.current = .failure(.secureInput); flow.begin()
     check(!notice.isEmpty && flow.state == .idle, "密碼輸入中不開啟")
 
-    text.current = .success(.init(pid: 1, text: "")); flow.begin()
+    text.current = .success(1); flow.begin()
     flow.input = "甲"; flow.submit(); flow.edit()
     checkEqual(flow.state, .editing, "可以回去修改")
     checkEqual(flow.input, "甲", "保留打好的字")
@@ -72,7 +72,7 @@ func testCommitFlowGuards() {
     checkEqual(flow.state, .failed(.empty), "清理後沒有內容")
     flow.submit(); reply(.success("fix: a"))
     checkEqual(calls().count, 3, "可以重寫")
-    text.current = .success(.init(pid: 2, text: ""))
+    text.current = .success(2)
     flow.accept(wholeCommand: false)
     check(text.pasted.isEmpty && text.clipboard == ["fix: a"] && notice.contains("剪貼簿"), "換了 app 就只放剪貼簿")
 

@@ -158,7 +158,7 @@ do_install() {
     fi
     [ -f "$USER_DIR/liu.cin" ] || [ -f "$USER_DIR/liu.bin" ] || warn "首次切換到喵米時會引導匯入 liu.cin 字表"
     if [ -n "$reauth" ]; then
-        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,AI、,,CM、,,SH、,,RE 不能用"
+        warn "請重新授權：在小幫手視窗按「前往開啟⋯」，再到「$ACCESS_NAME」打開喵米小幫手，否則 ,,CM、,,SH 不能用"
     fi
 }
 
