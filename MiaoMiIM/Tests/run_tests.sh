@@ -16,7 +16,6 @@ xcrun --sdk macosx swiftc \
     -framework Foundation \
     -framework AppKit \
     -framework Cocoa \
-    -lsqlite3 \
     -O \
     -o /tmp/miaomi_tests \
     $SOURCES $TEST_SOURCES 2>&1

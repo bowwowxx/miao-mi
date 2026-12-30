@@ -171,26 +171,6 @@ func testBinLookupExcludesExtras() {
         checkEqual(t.lookup("zzzz"), ["我的快捷碼"], "一般查詢含擴充表")
         check(t.binLookup("zzzz").isEmpty, "binLookup 不含擴充表")
         checkEqual(t.binLookup("A"), ["好"], "binLookup 只回主字表、不分大小寫")
-        checkEqual(t.binCodes(), ["a"], "binCodes 不含擴充表")
-        let g = t.tableGeneration
-        t.reload()
-        check(t.tableGeneration != g, "重載後 generation 改變，快取可據此失效")
     }
     try? fm.removeItem(atPath: extra)
-}
-
-func testPinOnlySingleCharacter() {
-    let store = PinnedStore(dir: makeTestDir())
-    let engine = InputEngine(cinTable: table([("a", "你好"), ("a", "好"), ("a", "𠮷")]), pinnedStore: store)
-    let mock = MockEngineDelegate()
-    engine.delegate = mock
-    for ch in ",,pin" { engine.handleLetter(String(ch)) }
-    engine.handleSpace()
-    engine.handleLetter("a")
-    engine.selectCandidate(at: 0)
-    checkEqual(mock.toasts.last, "固定排序只支援單字", "多字詞不能固定")
-    engine.selectCandidate(at: 2)
-    engine.selectCandidate(at: 1)
-    engine.handleSpace()
-    checkEqual(store.pinnedChars(forCode: "a"), ["𠮷", "好"], "只固定單字")
 }

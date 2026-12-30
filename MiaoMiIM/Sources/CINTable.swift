@@ -68,9 +68,6 @@ final class CINTable {
     /// 配置整份反查字典（匯入完成的訊息只要這個數字）。
     var distinctCharCount: Int { current.distinctCharCount() }
 
-    /// 每次重載都會改變；外部快取用它判斷是否過期。
-    var tableGeneration: Int { lock.lock(); defer { lock.unlock() }; return generation }
-
     // MARK: - Reverse lookup caches
     //
     // 只有注音／同音模式與「顯示字碼提示」會用到。
@@ -324,11 +321,11 @@ final class CINTable {
     // MARK: - Lookup (public API)
 
     func lookup(_ code: String) -> [String] { current.lookup(code) }
-    /// 只查主字表（不含擴充表）— 設定頁用
+    /// 只查主字表（不含擴充表）— 拆碼教練用
     func binLookup(_ code: String) -> [String] { current.binLookup(code) }
     /// 以 `typed` 打出 `text` 時，若主字表有更短的字碼就回傳它。最短碼在編譯時算好，這裡只做一次二分搜尋。
     func shorterCode(for text: String, typed: String) -> String? { current.shorterCode(for: text, typed: typed) }
-    /// 主字表的所有字碼（不含擴充表，否則使用者的快捷碼會被判定成與自己衝突）
+    /// 主字表的所有字碼（不含擴充表）— 測試用
     func binCodes() -> Set<String> { current.binCodes() }
     func hasPrefix(_ prefix: String) -> Bool { current.hasPrefix(prefix) }
     func validNextKeys(after prefix: String) -> Set<Character> { current.validNextKeys(after: prefix) }

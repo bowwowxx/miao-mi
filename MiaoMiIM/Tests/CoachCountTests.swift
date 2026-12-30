@@ -5,7 +5,7 @@ private func makeCountEngine(_ coach: CodeCoach) -> InputEngine {
     try! "%chardef begin\nab 好\nabcd 好\nabc 好\nxy 號\nabcd 號\n%chardef end\n".write(toFile: path, atomically: true, encoding: .utf8)
     let t = CINTable()
     t.load(cinPath: path)
-    return InputEngine(cinTable: t, pinnedStore: PinnedStore(dir: makeTestDir()),
+    return InputEngine(cinTable: t,
                        prefs: MockPreferences(codeCoach: true), codeCoach: coach)
 }
 

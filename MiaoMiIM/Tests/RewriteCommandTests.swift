@@ -1,7 +1,7 @@
 import AppKit
 
 private func makeAIEngine() -> (InputEngine, MockEngineDelegate) {
-    let engine = InputEngine(cinTable: CINTable(), pinnedStore: PinnedStore(dir: makeTestDir()), prefs: MockPreferences())
+    let engine = InputEngine(cinTable: CINTable(), prefs: MockPreferences())
     let mock = MockEngineDelegate()
     engine.delegate = mock
     return (engine, mock)
@@ -37,7 +37,7 @@ func testCommandsIgnoreQuickSelect() {
     let path = makeTestDir() + "/t.cin"
     try! "%chardef begin\n, ，\n, 甲\n, 乙\n, 丙\n, 丁\nab 好\n%chardef end\n".write(toFile: path, atomically: true, encoding: .utf8)
     let table = CINTable(); table.load(cinPath: path)
-    let engine = InputEngine(cinTable: table, pinnedStore: PinnedStore(dir: makeTestDir()), prefs: MockPreferences()), mock = MockEngineDelegate()
+    let engine = InputEngine(cinTable: table, prefs: MockPreferences()), mock = MockEngineDelegate()
     engine.delegate = mock
     /// 和 controller 一樣，先問是不是快速選字
     func type(_ s: String) { for ch in s where !engine.handleVRSF(String(ch)) { engine.handleLetter(String(ch)) } }
@@ -58,8 +58,8 @@ func testCommandsIgnoreQuickSelect() {
 
 /// 組字會取代選取的文字，所以 ,, 指令打完之前不能寫進文件
 func testRewriteKeepsSelection() {
-    for s in [",", ",,", ",,a", ",,ai", ",,pin"] { check(InputEngine.keepsSelection(s), "\(s) 不寫進文件") }
-    for s in ["", ",a", "a", "a,", "PIN:", "a,,"] { check(!InputEngine.keepsSelection(s), "\(s) 照常組字") }
+    for s in [",", ",,", ",,a", ",,ai", ",,sh"] { check(InputEngine.keepsSelection(s), "\(s) 不寫進文件") }
+    for s in ["", ",a", "a", "a,", "a,,"] { check(!InputEngine.keepsSelection(s), "\(s) 照常組字") }
 }
 
 func testClipboardSnapshot() {

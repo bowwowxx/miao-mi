@@ -21,10 +21,9 @@ private func coachTable() -> CINTable {
     return t
 }
 
-private func makeCoachEngine(coach: Bool = true, codeHint: Bool = false, autoCommit: Bool = false,
-                             codeCoach: CodeCoach = CodeCoach()) -> (InputEngine, MockEngineDelegate) {
-    let engine = InputEngine(cinTable: coachTable(), pinnedStore: PinnedStore(dir: makeTestDir()),
-                             prefs: MockPreferences(autoCommit: autoCommit, showCodeHint: codeHint, codeCoach: coach),
+private func makeCoachEngine(coach: Bool = true, codeCoach: CodeCoach = CodeCoach()) -> (InputEngine, MockEngineDelegate) {
+    let engine = InputEngine(cinTable: coachTable(),
+                             prefs: MockPreferences(codeCoach: coach),
                              codeCoach: codeCoach)
     let mock = MockEngineDelegate()
     engine.delegate = mock
@@ -45,24 +44,16 @@ func testCoachHintsShorterCode() {
     checkEqual(engine.composing, "x", "新的組字不受提示影響")
 }
 
-func testCoachHintsOnOverflowAndAutoCommit() {
+func testCoachHintsOnOverflow() {
     let (engine, mock) = makeCoachEngine()
     type("abcdx", engine)
     checkEqual(mock.codeHints, ["好 → ab"], "超長自動送字也提示")
-    let (auto, autoMock) = makeCoachEngine(autoCommit: true)
-    type("xyz", auto)
-    checkEqual(autoMock.commits, ["體"], "滿碼自動送字")
-    checkEqual(autoMock.codeHints, ["體 → x"], "滿碼自動送字也提示")
 }
 
 func testCoachStaysQuiet() {
     let (engine, mock) = makeCoachEngine()
     type("ab", engine); engine.handleSpace()
     check(mock.codeHints.isEmpty, "已用最短碼")
-    type("abce", engine)                                   // 模糊比對 → abcd
-    check(engine.currentCandidates.contains("好"), "模糊比對有候選（確認走到這條路徑）")
-    engine.handleSpace()
-    check(mock.codeHints.isEmpty, "模糊比對不提示")
     type("abc", engine); engine.handleWildcard()
     check(engine.currentCandidates.contains("好"), "萬用字元有候選（確認走到這條路徑）")
     engine.handleSpace()
@@ -82,7 +73,7 @@ func testCoachIgnoresExtensionTable() {
     try! "%chardef begin\n\(rows)\n%chardef end\n".write(toFile: AppConstants.cinPath, atomically: true, encoding: .utf8)
     let table = CINTable()
     table.reload()
-    let engine = InputEngine(cinTable: table, pinnedStore: PinnedStore(dir: makeTestDir()),
+    let engine = InputEngine(cinTable: table,
                              prefs: MockPreferences(codeCoach: true))
     let mock = MockEngineDelegate()
     engine.delegate = mock
@@ -112,15 +103,6 @@ func testCoachRepeatInterval() {
     checkEqual(mock.codeHints.count, 3, "超過十分鐘後再次提示")
 }
 
-func testCoachWithCodeHint() {
-    let (engine, mock) = makeCoachEngine(codeHint: true)
-    type("abcd", engine); engine.handleSpace()
-    checkEqual(mock.codeHints, ["好 → ab"], "兩者都開時只顯示教練提示")
-    type("ab", engine); engine.handleSpace()
-    checkEqual(mock.codeHints.count, 2, "沒有更短的碼時照舊顯示拆碼提示")
-    check(mock.codeHints.last?.contains("abcd") == true, "拆碼提示列出所有字碼")
-}
-
 /// 鐵律 R2：開關前後，送出的文字與候選必須完全相同
 func testCoachNeverChangesOutput() {
     func run(_ coach: Bool) -> ([String], [[String]], [String]) {
@@ -143,4 +125,12 @@ func testCoachLogsNothing() {
     type("abcd", engine); engine.handleSpace()
     let log = DebugLog.messages.joined()
     check(!log.contains("ab") && !log.contains("好"), "除錯紀錄不含字與字碼")
+}
+
+func testNoFuzzyCandidates() {
+    let (engine, mock) = makeCoachEngine()
+    type("abce", engine)
+    check(engine.currentCandidates.isEmpty, "打錯碼不猜鄰近按鍵的字")
+    engine.handleSpace()
+    checkEqual(mock.commits, ["abce"], "沒有候選字時送出原碼")
 }

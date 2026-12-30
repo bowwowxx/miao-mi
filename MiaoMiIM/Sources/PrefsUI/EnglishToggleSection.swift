@@ -12,45 +12,36 @@ struct EnglishToggleSection: View {
     @State private var resultMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("單擊 Shift 切換中／英文；也可以另外指定一組快速鍵（例如 ⌃Space）。")
-                .font(Typo.hint).foregroundStyle(.secondary)
+        Section {
+            Toggle("按一下 Shift 切換中／英文", isOn: $store.shiftToggleEnglish)
 
-            Toggle("單擊 Shift 切換", isOn: $store.shiftToggleEnglish)
-                .toggleStyle(.switch)
-                .font(Typo.body)
-
-            HStack(spacing: 10) {
-                Text("快速鍵").font(Typo.body)
-                ShortcutRecorder(shortcut: store.englishToggleShortcut) { recorded($0) }
-                    .frame(width: 180, height: 26)
-                // 系統快速鍵（⌘Space、⌃Space⋯）會被系統先攔截、錄不到，所以另外給個選單直接挑
-                Menu("常用組合") {
-                    ForEach(Self.presets, id: \.displayString) { s in
-                        Button(s.displayString) { recorded(s) }
+            LabeledContent("另設快速鍵") {
+                HStack {
+                    ShortcutRecorder(shortcut: store.englishToggleShortcut) { recorded($0) }
+                        .frame(width: 180, height: 26)
+                    // 系統快速鍵（⌘Space、⌃Space⋯）會被系統先攔截、錄不到，所以另外給個選單直接挑
+                    Menu("常用") {
+                        ForEach(Self.presets, id: \.displayString) { s in
+                            Button(s.displayString) { recorded(s) }
+                        }
+                    }
+                    .fixedSize()
+                    if store.englishToggleShortcut != nil {
+                        Button("清除") { store.englishToggleShortcut = nil; conflict = nil }
                     }
                 }
-                .fixedSize()
-                Button("清除") { store.englishToggleShortcut = nil; conflict = nil}
-                    .disabled(store.englishToggleShortcut == nil)
             }
 
             if let c = conflict, let s = store.englishToggleShortcut {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Typo.warn)
-                    Text("\(s.displayString) 目前是系統的「\(c.name)」快速鍵，系統會先攔截、輸入法收不到。")
-                        .font(Typo.caption).foregroundStyle(Typo.warn)
-                        .fixedSize(horizontal: false, vertical: true)
+                LabeledContent {
                     if c.canDisable {
-                        Button("停用系統快速鍵") { disable(c, s) }.controlSize(.small)
+                        Button("停用系統快速鍵") { disable(c, s) }
                     }
+                } label: {
+                    Label("\(s.displayString) 已被系統的「\(c.name)」使用", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
                 }
             }
-
-
-            Text("快速鍵以全域方式註冊（喵米是目前輸入方式時才生效），在任何 app 都能切、按鍵不會漏進 app。錄製時按下的若是系統快速鍵（例如 ⌘Space），系統會先攔走、錄不到 — 請從「常用組合」挑選，再依提示停用系統那一組。若組合已被 Raycast、Alfred 之類的 app 註冊為全域快速鍵，會被它們搶走，請改用別的組合。沒有 ⌘⌃⌥ 的組合只接受 F 鍵。")
-                .font(Typo.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { refreshConflict() }
         .alert("與系統快速鍵衝突", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {

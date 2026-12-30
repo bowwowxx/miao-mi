@@ -13,11 +13,11 @@ struct ContentView: View {
 
     private var mainView: some View {
         TabView {
-            InputTab(store: store).tabItem { Label("輸入", systemImage: "keyboard") }
-            ShortcutTab().tabItem { Label("快捷碼", systemImage: "text.cursor") }
-            AppearanceTab(store: store).tabItem { Label("外觀", systemImage: "paintbrush") }
-            HelpTab().tabItem { Label("關於", systemImage: "info.circle") }
+            InputTab(store: store).tabItem { Text("輸入") }
+            AppearanceTab(store: store).tabItem { Text("外觀") }
+            AboutTab().tabItem { Text("關於") }
         }
-        .frame(minWidth: 640, minHeight: 520)
+        .padding(.top, 8)
+        .frame(minWidth: 460, minHeight: 480)
     }
 }

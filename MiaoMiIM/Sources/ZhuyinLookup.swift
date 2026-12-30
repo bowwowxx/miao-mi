@@ -69,11 +69,7 @@ final class ZhuyinLookup {
             guard !filtered.isEmpty else { return nil }
             return (zy, filtered)
         }
-        if MiaoMiPrefs.homophoneMultiReading {
-            return all
-        }
-        guard let best = all.first else { return [] }
-        return [best]
+        return Array(all.prefix(1))   // 只用最常用的讀音
     }
 
     /// Backward-compat overload — prevChar no longer used

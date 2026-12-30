@@ -195,7 +195,7 @@ do_uninstall() {
     killall MiaoMiHelper 2>/dev/null || true
     rm -rf "$HELPER_DIR/MiaoMiHelper.app"
     defaults delete $IM_BUNDLE_ID 2>/dev/null || true
-    printf "一併刪除使用者資料（字表、固定排序）？[y/N] "; read -r c
+    printf "一併刪除使用者資料（字表、擴充表、AI 設定）？[y/N] "; read -r c
     [[ "$c" =~ ^[Yy]$ ]] && rm -rf "$USER_DIR" && echo "已刪除 $USER_DIR"
     ok "移除完成，請登出再登入"
 }

@@ -33,7 +33,6 @@ func testMockDelegateRecords() {
     mock.engineDidUpdateComposing("abc")
     mock.engineDidShowToast("A")
     mock.engineDidCommit("好")
-    mock.engineDidCommitPair("左", "右")
     mock.engineDidClearComposing()
     mock.engineDidDeleteBack()
 
@@ -43,7 +42,6 @@ func testMockDelegateRecords() {
     checkEqual(mock.toasts.first!, "A", "toast value")
     checkEqual(mock.commits.count, 1, "commit recorded")
     checkEqual(mock.commits.first!, "好", "commit value")
-    checkEqual(mock.commitPairs.count, 1, "commitPair recorded")
     checkEqual(mock.clearCount, 1, "clear recorded")
     checkEqual(mock.deleteBackCount, 1, "deleteBack recorded")
 }
@@ -283,35 +281,9 @@ func testCINTableValidNextKeys() {
 
 // === CandidateRanker tests ===
 
-func testRankerModeFiltering() {
+func testRankerKeepsTableOrder() {
     let table = loadTestCINTable()
-    let store = PinnedStore()
-    let ranker = CandidateRanker()
-
-    // mode .t — no filtering, returns both
-    let tResult = ranker.rank(raw: ["好", "號"], code: "a", mode: .t, cinTable: table, pinnedStore: store)
-    check(tResult.contains("好"), "mode .t keeps 好")
-    check(tResult.contains("號"), "mode .t keeps 號")
-}
-
-func testRankerPinnedOrderOnly() {
-    let table = loadTestCINTable()
-    let store = PinnedStore()
-    let ranker = CandidateRanker()
-    let code = "_test_pin_\(UUID().uuidString)"
-
-    // 未固定 → 維持字表順序
-    let unpinned = ranker.rank(raw: ["好", "號"], code: code, mode: .t, cinTable: table, pinnedStore: store)
-    checkEqual(unpinned, ["好", "號"], "無固定排序時維持字表順序")
-
-    // ,,PIN 固定 → 固定字排最前，其餘維持字表順序
-    store.pin(code: code, chars: ["號"])
-    let pinned = ranker.rank(raw: ["好", "號"], code: code, mode: .t, cinTable: table, pinnedStore: store)
-    checkEqual(pinned, ["號", "好"], "固定排序的字排到最前")
-
-    store.unpin(code: code)
-    let after = ranker.rank(raw: ["好", "號"], code: code, mode: .t, cinTable: table, pinnedStore: store)
-    checkEqual(after, ["好", "號"], "解除固定後回到字表順序")
+    checkEqual(CandidateRanker.rank(raw: ["號", "好"], mode: .t, cinTable: table), ["號", "好"], "候選字維持字表順序")
 }
 
 // === Integration tests: full typing flow ===
@@ -511,38 +483,7 @@ func testIntegrationOverflowAutoCommitStillWorks() {
     checkEqual(engine.composing, "a", "超長後以新鍵重新組字")
 }
 
-func testEnglishTrailingSpaceOnSpace() {
-    let engine = InputEngine(prefs: MockPreferences(englishTrailingSpace: true))
-    let mock = MockEngineDelegate()
-    engine.delegate = mock
-    let cinPath = makeTempCIN()
-    engine.cinTable.load(cinPath: cinPath)
-    try? FileManager.default.removeItem(atPath: cinPath)
-
-    for _ in 0..<5 { engine.handleLetter("z") }
-    engine.handleSpace()
-    checkEqual(mock.commits.first, "zzzzz ", "開啟補空白：無候選字按空白 → 字母＋空白")
-}
-
-func testEnglishTrailingSpaceOnEnter() {
-    let engine = InputEngine(prefs: MockPreferences(englishTrailingSpace: true))
-    let mock = MockEngineDelegate()
-    engine.delegate = mock
-    let cinPath = makeTempCIN()
-    engine.cinTable.load(cinPath: cinPath)
-    try? FileManager.default.removeItem(atPath: cinPath)
-
-    // 按 Enter 送出原碼不補空白（只有空白鍵直印才補）
-    for ch in ["a", "b"] { engine.handleLetter(ch) }
-    engine.handleEnter()
-    checkEqual(mock.commits.first, "ab", "開啟補空白：Enter 送出原碼 → 不補空白")
-    mock.commits.removeAll()
-    for _ in 0..<5 { engine.handleLetter("z") }
-    engine.handleEnter()
-    checkEqual(mock.commits.first, "zzzzz", "開啟補空白：無候選字按 Enter → 不補空白")
-}
-
-func testEnglishTrailingSpaceOffByDefault() {
+func testRawCodeCommitsUnchanged() {
     let engine = InputEngine(prefs: MockPreferences())
     let mock = MockEngineDelegate()
     engine.delegate = mock
@@ -552,22 +493,7 @@ func testEnglishTrailingSpaceOffByDefault() {
 
     for _ in 0..<3 { engine.handleLetter("z") }
     engine.handleSpace()
-    checkEqual(mock.commits.first, "zzz", "關閉補空白：維持原樣送出")
-}
-
-func testEnglishTrailingSpaceSkipsNonLetters() {
-    let engine = InputEngine(prefs: MockPreferences(englishTrailingSpace: true))
-    let mock = MockEngineDelegate()
-    engine.delegate = mock
-    let cinPath = makeTempCIN()
-    engine.cinTable.load(cinPath: cinPath)
-    try? FileManager.default.removeItem(atPath: cinPath)
-
-    // 含萬用字元／標點的組字串不是英文，不補空白
-    engine.handleLetter("z")
-    engine.handleWildcard()
-    engine.handleSpace()
-    checkEqual(mock.commits.first, "z*", "非純英文字母不補空白")
+    checkEqual(mock.commits.first, "zzz", "沒有候選字時原樣送出，不補空白")
 }
 
 // Run all tests
@@ -592,8 +518,8 @@ testCINTableReverseLookup()
 testCINTableWildcard()
 testCINTableHasPrefix()
 testCINTableValidNextKeys()
-testRankerModeFiltering()
-testRankerPinnedOrderOnly()
+testRankerKeepsTableOrder()
+testNoFuzzyCandidates()
 testIntegrationTypeAndCommit()
 testIntegrationTypeMultiChar()
 testIntegrationBackspaceAndRetype()
@@ -606,10 +532,7 @@ testIntegrationSequentialCommits()
 testIntegrationNoCandidateKeepsComposing()
 testIntegrationSpaceCommitsRawWhenNoCandidate()
 testIntegrationOverflowAutoCommitStillWorks()
-testEnglishTrailingSpaceOnSpace()
-testEnglishTrailingSpaceOnEnter()
-testEnglishTrailingSpaceOffByDefault()
-testEnglishTrailingSpaceSkipsNonLetters()
+testRawCodeCommitsUnchanged()
 testKeyShortcutDictRoundTrip()
 testKeyShortcutStripsIrrelevantModifiers()
 testKeyShortcutDisplay()
@@ -654,11 +577,10 @@ testMascotImages()
 testCoachCounts()
 testCoachPraise()
 testCoachHintsShorterCode()
-testCoachHintsOnOverflowAndAutoCommit()
+testCoachHintsOnOverflow()
 testCoachStaysQuiet()
 testCoachIgnoresExtensionTable()
 testCoachRepeatInterval()
-testCoachWithCodeHint()
 testCoachNeverChangesOutput()
 testCoachLogsNothing()
 testShorterCodeRules()
@@ -669,13 +591,6 @@ testShorterCodeBeyond65535()
 testDebugLogHasNoTypedContent()
 testConvertPhrase()
 testLongTableName()
-testPinnedDefaultSeed()
-testPinnedDefaultStaysRemoved()
-testPinnedDefaultKeepsUserOrder()
-testAutoCommitEatsOneSpace()
-testAutoCommitSecondSpacePasses()
-testAutoCommitOtherKeyClearsFlag()
-testAutoCommitOffSpaceUnchanged()
 testImportReplacesTable()
 testImportBadFileKeepsTable()
 testImportInstalledFileItself()
@@ -689,8 +604,6 @@ testCINBadBinRebuilds()
 testCINNewerSourceRebuilds()
 testCINCorruptionNeverCrashes()
 testBinLookupExcludesExtras()
-testPinOnlySingleCharacter()
-testPinnedStoreReopen()
 
 print("\n\(passed) passed, \(failed) failed")
 try? FileManager.default.removeItem(atPath: testDataRoot)

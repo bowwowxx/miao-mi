@@ -15,7 +15,7 @@ func testDebugLogHasNoTypedContent() {
     for f in ["zhuyin_data.json", "char_freq.json"] {
         try? fm.copyItem(atPath: fm.currentDirectoryPath + "/Resources/" + f, toPath: AppConstants.sharedDir + "/" + f)
     }
-    let engine = InputEngine(cinTable: loadTable("qzx 好\nqzx 號"), pinnedStore: PinnedStore(dir: makeTestDir()),
+    let engine = InputEngine(cinTable: loadTable("qzx 好\nqzx 號"),
                              zhuyinLookup: ZhuyinLookup())
     let mock = MockEngineDelegate()
     engine.delegate = mock

@@ -6,7 +6,6 @@ protocol InputEngineDelegate: AnyObject {
     func engineDidUpdateComposing(_ text: String)
     func engineDidUpdateCandidates(_ candidates: [String])
     func engineDidCommit(_ text: String)
-    func engineDidCommitPair(_ left: String, _ right: String)
     func engineDidClearComposing()
     func engineDidShowToast(_ text: String)
     func engineDidShowCodeHint(_ text: String, duration: Double)
@@ -21,8 +20,6 @@ final class InputEngine {
     weak var delegate: InputEngineDelegate?
 
     let cinTable: CINTable
-    let pinnedStore: PinnedStore
-    private let ranker: CandidateRanker
     private let zhuyinLookup: ZhuyinLookup
     private let prefs: IMEPreferences
     private let languageState: InputLanguageState
@@ -35,18 +32,15 @@ final class InputEngine {
     }
 
     init(cinTable: CINTable? = nil,
-         pinnedStore: PinnedStore? = nil,
          zhuyinLookup: ZhuyinLookup = .shared,
          prefs: IMEPreferences = DefaultPreferences.shared,
          languageState: InputLanguageState = InputLanguageState(),
          codeCoach: CodeCoach = CodeCoach()) {
         self.cinTable = cinTable ?? CINTable()
-        self.pinnedStore = pinnedStore ?? PinnedStore()
         self.zhuyinLookup = zhuyinLookup
         self.prefs = prefs
         self.languageState = languageState
         self.codeCoach = codeCoach
-        self.ranker = CandidateRanker(prefs: prefs)
         CommaCommandRunner.reload()
     }
 
@@ -59,7 +53,6 @@ final class InputEngine {
     private var _lastCommitted = ""
     var _lastCommittedText: String { _lastCommitted }
     private var _prevCommitted = ""
-    private var _eatNextSpace = false
 
     // Snapshot for long-press undo
     private var _snapComposing = ""
@@ -74,11 +67,6 @@ final class InputEngine {
     private var _isZhuyinMode = false
     private var _zhuyinBuffer = ""
     private var _zyInitial = "", _zyMedial = "", _zyFinal = ""
-
-    // Pin mode: user picks candidates to fix their order
-    private var _isPinMode = false
-    private var _pinCode = ""
-    private var _pinPicked: [String] = []
 
     // ,, command
     private var _commaCommandBuffer = ""
@@ -121,16 +109,7 @@ final class InputEngine {
     // MARK: - Public API (called by KeyboardViewController)
 
     func handleLetter(_ char: String) { sync {
-        _eatNextSpace = false
         _snapComposing = _composing; _snapCandidates = _currentCandidates; _snapIsWildcard = _isWildcard
-
-        // Pin mode: letters build the code to pin
-        if _isPinMode {
-            _pinCode += char; _composing = "PIN:" + _pinCode
-            let raw = cinTable.lookup(_pinCode)
-            _currentCandidates = raw
-            _notifyComposing(); _notifyCandidates(); return
-        }
 
         // Same-sound mode: direct code input (no ' prefix)
         if _isSameSoundMode && _composing.isEmpty && _sameSoundBase.isEmpty {
@@ -170,35 +149,11 @@ final class InputEngine {
 
         _refreshCandidates()
 
-        if prefs.autoCommit &&
-           _currentCandidates.count == 1 && _composing.count >= 2 && !_canExtendCode(_composing) {
-            _commitText(_currentCandidates[0]); _eatNextSpace = true; return
-        }
-
         _notifyComposing(); _notifyCandidates()
-    } }
-
-    /// 自動送字後緊接的空白要吃掉一次。取用即清除；回傳 true 表示這次的空白該吃掉。
-    func consumePendingSpace() -> Bool { sync {
-        defer { _eatNextSpace = false }
-        return _eatNextSpace
     } }
 
     func handleSpace() { sync {
         if _composing.isEmpty { return }
-        // Pin mode: space confirms the pinned order
-        if _isPinMode {
-            if !_pinCode.isEmpty && !_pinPicked.isEmpty {
-                pinnedStore.pin(code: _pinCode, chars: _pinPicked)
-                delegate?.engineDidShowToast("已固定 \(_pinCode) → \(_pinPicked.joined())")
-            } else if !_pinCode.isEmpty && _pinPicked.isEmpty {
-                // No picks yet — treat as "show candidates"
-                _notifyCandidates(); return
-            }
-            _isPinMode = false; _pinCode = ""; _pinPicked = []
-            _resetComposing(); _currentCandidates = []; _notifyCandidates()
-            delegate?.engineDidClearComposing(); return
-        }
         if _isInCommaCommand {
             if _commaCommandBuffer.isEmpty {
                 _isInCommaCommand = false; _resetComposing()
@@ -208,34 +163,12 @@ final class InputEngine {
         }
         // 無候選字：把打到一半的字母原樣送出（無蝦米下快速輸入英文）
         if _currentCandidates.isEmpty {
-            _commitText(_englishOutput(_composing)); return
+            _commitText(_composing); return
         }
         _commitText(_currentCandidates[0])
     } }
 
     func handleBackspace() { sync {
-        // Pin mode: backspace removes last picked char, or last code char, or exits
-        if _isPinMode {
-            if !_pinPicked.isEmpty {
-                _pinPicked.removeLast()
-                _composing = "PIN:" + _pinCode + (_pinPicked.isEmpty ? "" : " → " + _pinPicked.joined())
-                _notifyComposing()
-            } else if !_pinCode.isEmpty {
-                _pinCode = String(_pinCode.dropLast())
-                if _pinCode.isEmpty {
-                    _isPinMode = false; _resetComposing()
-                    delegate?.engineDidClearComposing()
-                } else {
-                    _composing = "PIN:" + _pinCode
-                    _currentCandidates = cinTable.lookup(_pinCode)
-                    _notifyComposing(); _notifyCandidates()
-                }
-            } else {
-                _isPinMode = false; _resetComposing()
-                delegate?.engineDidClearComposing()
-            }
-            return
-        }
         if _isInCommaCommand {
             if _commaCommandBuffer.isEmpty {
                 _isInCommaCommand = false; _composing = ","
@@ -279,13 +212,11 @@ final class InputEngine {
             return
         }
         if _composing.isEmpty { return }
-        // Enter 送出原碼：不補空白（補空白只對空白鍵直印生效）
         _commitText(_composing)
     } }
 
     func handleEscape() { sync {
         let wasSpecial = _isZhuyinMode || _isSameSoundMode
-        if _isPinMode { _isPinMode = false; _pinCode = ""; _pinPicked = [] }
         if _isInCommaCommand { _isInCommaCommand = false; _commaCommandBuffer = "" }
         if _isZhuyinMode { _isZhuyinMode = false; _clearZhuyinSlots() }
         _isSameSoundMode = false
@@ -303,7 +234,6 @@ final class InputEngine {
 
     /// Undo the last handleLetter call (for long-press number)
     func undoLastLetter() { sync {
-        // If autoCommit fired, undo the commit
         if _composing != _snapComposing && _snapComposing.count < _composing.count {
             // Normal case: just added a letter
             _handleBackspaceImpl()
@@ -311,7 +241,7 @@ final class InputEngine {
             // Added first letter
             _handleBackspaceImpl()
         } else {
-            // autoCommit or overflow happened — restore snapshot and undo commit
+            // Overflow happened — restore snapshot and undo commit
             delegate?.engineDidDeleteBack()
             _composing = _snapComposing; _currentCandidates = _snapCandidates; _isWildcard = _snapIsWildcard
             _notifyComposing(); _notifyCandidates()
@@ -321,18 +251,6 @@ final class InputEngine {
     func selectCandidate(at index: Int) { sync {
         DebugLog.log("MiaoMiKB: selectCandidate idx=\(index) count=\(_currentCandidates.count) zhuyin=\(_isZhuyinMode ? 1 : 0)")
         guard index < _currentCandidates.count else { return }
-        // Pin mode: pick candidate into pinned list
-        if _isPinMode && !_pinCode.isEmpty {
-            let ch = _currentCandidates[index]
-            // pinned.db 以單字拆分儲存，多字詞存進去會被拆散
-            guard ch.count == 1 else { delegate?.engineDidShowToast("固定排序只支援單字"); return }
-            if !_pinPicked.contains(ch) {
-                _pinPicked.append(ch)
-                _composing = "PIN:" + _pinCode + " → " + _pinPicked.joined()
-                _notifyComposing()
-            }
-            return
-        }
         if _isZhuyinMode {
             let full = _currentCandidates[index]
             let char = String(full.prefix(1))
@@ -481,27 +399,6 @@ final class InputEngine {
         if cmd == "say" { delegate?.engineDidRequestHelper(.chat); return }
         if cmd == "ai" { delegate?.engineDidRequestHelper(.rewrite); return }
         if cmd == "rl" { cinTable.reload(); CommaCommandRunner.reload(); delegate?.engineDidShowToast("字表已重載"); return }
-        if cmd == "pin" {
-            _isZhuyinMode = false; _clearZhuyinSlots()
-            _isSameSoundMode = false; _sameSoundBase = ""
-            _isPinMode = true; _pinCode = ""; _pinPicked = []
-            _composing = "PIN:"; _currentCandidates = []
-            _notifyComposing(); _notifyCandidates()
-            delegate?.engineDidShowToast("固定排序：輸入碼→選字→空白確認")
-            return
-        }
-        if cmd.hasPrefix("unpin") {
-            let arg = String(cmd.dropFirst(5))  // e.g. "unpina" → "a"
-            if arg.isEmpty {
-                delegate?.engineDidShowToast("用法：,,UNPIN + 碼（如 ,,UNPINa）")
-            } else if pinnedStore.pinnedChars(forCode: arg) != nil {
-                pinnedStore.unpin(code: arg)
-                delegate?.engineDidShowToast("已解除 \(arg) 的固定排序")
-            } else {
-                delegate?.engineDidShowToast("\(arg) 無固定排序")
-            }
-            return
-        }
         // ── 剪貼簿處理 ,,v 系列 ──
         if cmd == "v" || cmd == "vt" || cmd == "vs" {
             guard let text = ClipboardProcessor.plainText(), !text.isEmpty else {
@@ -539,7 +436,6 @@ final class InputEngine {
             • ,,TS 繁→簡  ,,ST 簡→繁
             • ,,ZH 注音查碼  ,,TO 同音字
             • ,,RL 重載字表
-            • ,,PIN 固定同碼字排序  ,,UNPINx 解除
             • ,,AI 修飾文句，可反覆修改；先複製文字會自動帶入（需開啟喵米小幫手）
             • ,,CM 用中文寫 commit 說明，轉成英文貼上
             • ,,SH 用中文問一行終端機指令，只貼上、不執行
@@ -583,7 +479,6 @@ final class InputEngine {
         // 清除所有查詢模式旗標
         _isZhuyinMode = false; _clearZhuyinSlots()
         _isSameSoundMode = false; _sameSoundBase = ""
-        _isPinMode = false; _pinCode = ""; _pinPicked = []
         _currentCandidates = []; _notifyCandidates()
         _inputMode = mode
         delegate?.engineDidShowToast(Self.modeLabels[mode] ?? "繁中")
@@ -682,10 +577,6 @@ final class InputEngine {
 
     // MARK: - Internal
 
-    private func _canExtendCode(_ code: String) -> Bool {
-        !cinTable.validNextKeys(after: code).isEmpty
-    }
-
     public func validNextKeys() -> Set<Character> {
         sync {
             guard !_composing.isEmpty else { return [] }
@@ -696,25 +587,7 @@ final class InputEngine {
     private func _refreshCandidates() {
         let code = _composing
         let raw = _isWildcard ? cinTable.wildcardLookup(code) : cinTable.lookup(code)
-        _currentCandidates = ranker.rank(raw: raw, code: code,
-                                         mode: _inputMode, cinTable: cinTable, pinnedStore: pinnedStore)
-
-        // Fuzzy match: if no candidates, try adjacent-key substitution
-        if _currentCandidates.isEmpty && !_isWildcard && code.count >= 2 && prefs.fuzzyMatch {
-            _currentCandidates = ranker.fuzzyLookup(code, cinTable: cinTable)
-        }
-    }
-
-    private static let punctuationPairs: [String: String] = [
-        "「": "」", "（": "）", "『": "』", "【": "】", "《": "》", "〈": "〉",
-    ]
-
-    /// 英文直印（無候選字按空白鍵送出原碼）時，依偏好在尾端補一個空白。
-    /// 只對純英文字母的組字串生效，標點、萬用字元等不補；按 Enter 送出原碼不經此處、不補空白。
-    private func _englishOutput(_ text: String) -> String {
-        guard prefs.englishTrailingSpace, !text.isEmpty,
-              text.allSatisfy({ $0.isASCII && $0.isLetter }) else { return text }
-        return text + " "
+        _currentCandidates = CandidateRanker.rank(raw: raw, mode: _inputMode, cinTable: cinTable)
     }
 
     private func _commitText(_ text: String) {
@@ -730,12 +603,7 @@ final class InputEngine {
             }
         }
 
-        // Punctuation pairing: iOS default on, macOS default off
-        if prefs.punctuationPairing, text.count == 1, let right = Self.punctuationPairs[text] {
-            delegate?.engineDidCommitPair(text, right)
-        } else {
-            delegate?.engineDidCommit(text)
-        }
+        delegate?.engineDidCommit(text)
         _prevCommitted = _lastCommitted
         _lastCommitted = text.count == 1 ? text : String(text.suffix(1))
 
@@ -755,21 +623,12 @@ final class InputEngine {
         if prefs.codeCoach, !typed.isEmpty,
            let lesson = codeCoach.lesson(for: text, typed: typed, in: cinTable) {
             delegate?.engineDidCoach(lesson)
-            if case .shorter = lesson { return }
-        }
-        if text.count == 1 && prefs.showCodeHint && MemoryBudget.canAfford(MemoryBudget.reverseTable) {
-            let codes = cinTable.reverseLookup(text)
-            if !codes.isEmpty {
-                let hint = "\(text) → \(codes.joined(separator: " / "))"
-                let dur = (_isSameSoundMode || _isZhuyinMode) ? 3.0 : 1.5
-                delegate?.engineDidShowCodeHint(hint, duration: dur)
-            }
         }
     }
 
     private func _resetComposing() {
         _composing = ""; _currentCandidates = []; _isWildcard = false
-        _sameSoundBase = ""; _eatNextSpace = false
+        _sameSoundBase = ""
         _isInCommaCommand = false; _commaCommandBuffer = ""
         _clearZhuyinSlots()
         delegate?.engineDidClearComposing()

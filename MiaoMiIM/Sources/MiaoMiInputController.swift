@@ -61,7 +61,6 @@ class MiaoMiInputController: IMKInputController {
         return t
     }()
 
-    private static let pinnedStore = PinnedStore()
     private static weak var activeSession: MiaoMiInputController?
     private static var lastDeactivateTime: Date = .distantPast
     /// 每個 client 各有引擎，但中／英文選擇共用同一份狀態，不依賴啟用回呼複製。
@@ -106,7 +105,6 @@ class MiaoMiInputController: IMKInputController {
         guard let client = sender as? (NSObjectProtocol & IMKTextInput) else { return false }
         if IsSecureEventInputEnabled() {
             if !engine.composing.isEmpty { engine.handleEscape() }
-            _ = engine.consumePendingSpace()
             panel.hide()
             CandidateMascot.shared.dismiss()
             return false
@@ -229,7 +227,7 @@ class MiaoMiInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
-        let prefsItem = NSMenuItem(title: "偏好設定⋯", action: #selector(openPrefs), keyEquivalent: "")
+        let prefsItem = NSMenuItem(title: "喵米設定⋯", action: #selector(openPrefs), keyEquivalent: "")
         prefsItem.target = self
         menu.addItem(prefsItem)
         return menu
@@ -271,7 +269,7 @@ class MiaoMiInputController: IMKInputController {
         }
         if Self.cinTable.isEmpty && !Self.hasPromptedImport {
             Self.hasPromptedImport = true
-            panel.showGuide("尚未匯入字表 — 右鍵狀態列圖示 → 偏好設定 → 匯入字表")
+            panel.showGuide("尚未匯入字表 — 點選單列的喵米圖示 → 喵米設定⋯ → 匯入字表")
             DispatchQueue.main.async { Self.promptImportCIN() }
         }
         if let client = sender as? (NSObjectProtocol & IMKTextInput) { engineClient = client }
@@ -295,7 +293,6 @@ class MiaoMiInputController: IMKInputController {
     }
 
     override func deactivateServer(_ sender: Any!) {
-        _ = engine.consumePendingSpace()   // 旗標不帶到下一次啟用
         defer { Self.codeCoach.flush() }   // 停用時的送字也要算進去
         newEngineLastShiftDown = 0
         newEngineShiftUsed = false
@@ -506,11 +503,9 @@ extension MiaoMiInputController {
     private static var _engineKey = 0
     var engine: InputEngine {
         if let e = objc_getAssociatedObject(self, &Self._engineKey) as? InputEngine { return e }
-        // IMK 每個 client app 各建一個 controller — pinnedStore 必須共用，
-        // 否則每個 app 各開一條 SQLite 連線、,,PIN 也不會跨 app 生效
         // 字表由 `static let cinTable` 的初始化器載一次就好 — 這裡不能再 reload()，
         // 否則每換一個 app（＝每個 controller 第一次取 engine）就整表重載一次
-        let e = InputEngine(cinTable: Self.cinTable, pinnedStore: Self.pinnedStore,
+        let e = InputEngine(cinTable: Self.cinTable,
                             languageState: Self.languageState, codeCoach: Self.codeCoach)
         e.delegate = self
         objc_setAssociatedObject(self, &Self._engineKey, e, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -526,12 +521,6 @@ extension MiaoMiInputController {
 
         let keyCode = event.keyCode
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-
-        // 自動送字後緊接的空白吃掉一次；任何 keyDown 都會清除旗標，之後的空白不受影響
-        if engine.consumePendingSpace(), keyCode == 49, engine.composing.isEmpty,
-           flags.isDisjoint(with: [.command, .control, .option, .shift]) {
-            return true
-        }
 
         // 使用者自訂的中／英切換快速鍵 — 正常情況全域 hot key 已在 app 之前攔下、這裡不會看到；
         // 這是 hot key 註冊失敗（被別的 app 佔走）時的備援。放在最前面，任何模式都吃得到。
@@ -868,17 +857,6 @@ extension MiaoMiInputController: InputEngineDelegate {
             client.insertText(output, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         } else {
             client.insertText(output, replacementRange: range)
-        }
-    }
-
-    func engineDidCommitPair(_ left: String, _ right: String) {
-        guard let client = engineClient else { return }
-        let range = client.markedRange()
-        client.insertText(left + right, replacementRange: range)
-        let sel = client.selectedRange()
-        if sel.location != NSNotFound && sel.location > 0 {
-            client.setMarkedText("", selectionRange: NSRange(location: sel.location - right.count, length: 0),
-                                 replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         }
     }
 

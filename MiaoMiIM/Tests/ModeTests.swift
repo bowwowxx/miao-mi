@@ -12,7 +12,7 @@ func testRemovedCommandsAreUnknown() {
     for start in ["t", "s"] {
         runCommand(start, on: engine)
         let before = engine.inputMode
-        for cmd in ["sp", "sl", "j", "pys", "pyt", "re", "mi"] {
+        for cmd in ["sp", "sl", "j", "pys", "pyt", "re", "mi", "pin", "unpinhj"] {
             mock.reset()
             runCommand(cmd, on: engine)
             check(mock.toasts.last?.contains("未知命令") == true, ",,\(cmd) 顯示未知命令")

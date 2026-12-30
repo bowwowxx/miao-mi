@@ -7,7 +7,6 @@ enum MemoryBudget {
     static let total: Int = 200
 
     static let cinTable: Int = 10       // table dict + trie + cache parse
-    static let pinnedStore: Int = 2     // SQLite + prepared statements
     static let zhuyinLookup: Int = 4    // 4 JSON dicts + boostDB (lazy)
     static let reverseTable: Int = 4    // CINTable reverse lookup (lazy)
     static let uiOverhead: Int = 3      // CandidateBar, KeyboardView, haptics

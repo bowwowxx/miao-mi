@@ -15,17 +15,9 @@ import Foundation
         get { access(keyPath: \.fixedFontSize); return ud.object(forKey: "fixedFontSize") as? Double ?? 18.0 }
         set { withMutation(keyPath: \.fixedFontSize) { ud.set(newValue, forKey: "fixedFontSize") }; postChange() }
     }
-    var toastFontSize: Double {
-        get { access(keyPath: \.toastFontSize); return ud.object(forKey: "toastFontSize") as? Double ?? 36.0 }
-        set { withMutation(keyPath: \.toastFontSize) { ud.set(newValue, forKey: "toastFontSize") }; postChange() }
-    }
 
     // MARK: - Panel
 
-    var fixedAlpha: Double {
-        get { access(keyPath: \.fixedAlpha); return ud.object(forKey: "fixedAlpha") as? Double ?? 0.85 }
-        set { withMutation(keyPath: \.fixedAlpha) { ud.set(newValue, forKey: "fixedAlpha") }; postChange() }
-    }
     var panelPosition: String {
         get { access(keyPath: \.panelPosition); return ud.string(forKey: "panelPosition") ?? "cursor" }
         set { withMutation(keyPath: \.panelPosition) { ud.set(newValue, forKey: "panelPosition") }; postChange() }
@@ -49,10 +41,6 @@ import Foundation
         get { access(keyPath: \.showActivateToast); return ud.object(forKey: "showActivateToast") as? Bool ?? true }
         set { withMutation(keyPath: \.showActivateToast) { ud.set(newValue, forKey: "showActivateToast") }; postChange() }
     }
-    var debugMode: Bool {
-        get { access(keyPath: \.debugMode); return ud.object(forKey: "debugMode") as? Bool ?? false }
-        set { withMutation(keyPath: \.debugMode) { ud.set(newValue, forKey: "debugMode") }; postChange() }
-    }
     var showMascot: Bool {
         get { access(keyPath: \.showMascot); return ud.object(forKey: "showMascot") as? Bool ?? true }
         set {
@@ -65,33 +53,9 @@ import Foundation
         get { access(keyPath: \.highContrast); return ud.object(forKey: "highContrast") as? Bool ?? false }
         set { withMutation(keyPath: \.highContrast) { ud.set(newValue, forKey: "highContrast") }; postChange() }
     }
-    var autoCommit: Bool {
-        get { access(keyPath: \.autoCommit); return ud.object(forKey: "autoCommit") as? Bool ?? false }
-        set { withMutation(keyPath: \.autoCommit) { ud.set(newValue, forKey: "autoCommit") }; postChange() }
-    }
-    var showCodeHint: Bool {
-        get { access(keyPath: \.showCodeHint); return ud.object(forKey: "showCodeHint") as? Bool ?? false }
-        set { withMutation(keyPath: \.showCodeHint) { ud.set(newValue, forKey: "showCodeHint") }; postChange() }
-    }
     var codeCoach: Bool {
         get { access(keyPath: \.codeCoach); return ud.object(forKey: "codeCoach") as? Bool ?? true }
         set { withMutation(keyPath: \.codeCoach) { ud.set(newValue, forKey: "codeCoach") }; postChange() }
-    }
-    var homophoneMultiReading: Bool {
-        get { access(keyPath: \.homophoneMultiReading); return ud.object(forKey: "homophoneMultiReading") as? Bool ?? false }
-        set { withMutation(keyPath: \.homophoneMultiReading) { ud.set(newValue, forKey: "homophoneMultiReading") }; postChange() }
-    }
-    var fuzzyMatch: Bool {
-        get { access(keyPath: \.fuzzyMatch); return ud.object(forKey: "fuzzyMatch") as? Bool ?? true }
-        set { withMutation(keyPath: \.fuzzyMatch) { ud.set(newValue, forKey: "fuzzyMatch") }; postChange() }
-    }
-    var punctuationPairing: Bool {
-        get { access(keyPath: \.punctuationPairing); return ud.object(forKey: "punctuationPairing") as? Bool ?? false }
-        set { withMutation(keyPath: \.punctuationPairing) { ud.set(newValue, forKey: "punctuationPairing") }; postChange() }
-    }
-    var englishTrailingSpace: Bool {
-        get { access(keyPath: \.englishTrailingSpace); return ud.object(forKey: "englishTrailingSpace") as? Bool ?? false }
-        set { withMutation(keyPath: \.englishTrailingSpace) { ud.set(newValue, forKey: "englishTrailingSpace") }; postChange() }
     }
     var shiftToggleEnglish: Bool {
         get { access(keyPath: \.shiftToggleEnglish); return ud.object(forKey: "shiftToggleEnglish") as? Bool ?? true }

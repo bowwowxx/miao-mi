@@ -9,16 +9,7 @@ func makeTestDir() -> String {
 
 func testDataRootOverride() {
     checkEqual(AppConstants.sharedDir, testDataRoot, "測試使用暫存的資料根目錄")
-    for path in [AppConstants.cinPath, AppConstants.pinnedPath, AppConstants.tablesDir] {
+    for path in [AppConstants.cinPath, AppConstants.tablesDir] {
         check(path.hasPrefix(testDataRoot + "/"), "\(path) 由資料根目錄推導")
     }
-}
-
-func testPinnedStoreReopen() {
-    let dir = makeTestDir()
-    do {
-        let store = PinnedStore(dir: dir)
-        store.pin(code: "ab", chars: ["甲", "乙"])
-    }
-    checkEqual(PinnedStore(dir: dir).pinnedChars(forCode: "ab"), ["甲", "乙"], "關閉後重開仍保留固定排序")
 }

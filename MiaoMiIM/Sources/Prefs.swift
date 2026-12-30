@@ -5,12 +5,6 @@ import Cocoa
 struct MiaoMiPrefs {
     private static let defaults = UserDefaults.standard
 
-    /// Auto-commit when single candidate and code cannot extend further
-    static var autoCommit: Bool {
-        get { defaults.object(forKey: "autoCommit") as? Bool ?? false }
-        set { defaults.set(newValue, forKey: "autoCommit") }
-    }
-
     /// Candidate panel position: "cursor" (near input) or "fixed" (screen bottom-center)
     static var panelPosition: String {
         get { defaults.string(forKey: "panelPosition") ?? "cursor" }
@@ -68,12 +62,6 @@ struct MiaoMiPrefs {
 
     // MARK: - Learning aids
 
-    /// Show Boshiamy code after committing a character
-    static var showCodeHint: Bool {
-        get { defaults.object(forKey: "showCodeHint") as? Bool ?? false }
-        set { defaults.set(newValue, forKey: "showCodeHint") }
-    }
-
     /// 拆碼教練：送字後，若同一字有更短的字碼就提示（預設開）
     static var codeCoach: Bool {
         get { defaults.object(forKey: "codeCoach") as? Bool ?? true }
@@ -107,32 +95,6 @@ struct MiaoMiPrefs {
     static var showActivateToast: Bool {
         get { defaults.object(forKey: "showActivateToast") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "showActivateToast") }
-    }
-
-    /// 同音字查詢包含多音字的罕見讀音（如「色」的 ㄕㄜˋ）
-    static var homophoneMultiReading: Bool {
-        get { defaults.object(forKey: "homophoneMultiReading") as? Bool ?? false }
-        set { defaults.set(newValue, forKey: "homophoneMultiReading") }
-    }
-
-    /// Fuzzy match: try adjacent-key substitution when no candidates found
-    static var fuzzyMatch: Bool {
-        get { defaults.object(forKey: "fuzzyMatch") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "fuzzyMatch") }
-    }
-
-    /// 標點配對：打「自動補」（iOS 風格）。關閉則各別輸出（macOS 傳統）。
-    static var punctuationPairing: Bool {
-        get {
-            return defaults.object(forKey: "punctuationPairing") as? Bool ?? false
-        }
-        set { defaults.set(newValue, forKey: "punctuationPairing") }
-    }
-
-    /// 英文直印後自動補空白：無候選字按空白鍵、或按 Enter 送出原碼字母時，尾端加一個空白
-    static var englishTrailingSpace: Bool {
-        get { defaults.object(forKey: "englishTrailingSpace") as? Bool ?? false }
-        set { defaults.set(newValue, forKey: "englishTrailingSpace") }
     }
 
     // MARK: - 英文模式切換
