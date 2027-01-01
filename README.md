@@ -4,6 +4,8 @@
 
 macOS 嘸蝦米（Boshiamy）輸入法 — 純 Swift、零第三方依賴。衍生自 [OhMyBias](https://github.com/plateaukao/ohmybias) v0.8.2（MIT）。
 
+**Windows 版**：[miao-mi-windows](https://github.com/bowwowxx/miao-mi-windows)（[下載](https://github.com/bowwowxx/miao-mi-windows/releases)）
+
 | 重點 | 內容 |
 |---|---|
 | 精簡核心 | 先減再加：拿掉速成、日文等，程式從 6,630 行減到 6,313 行，才開始加新功能 |
